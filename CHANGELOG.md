@@ -3,6 +3,18 @@
 Changes of this fork (`iceboerg00/larp-amd`) on top of [gamingwithhomie/larp](https://github.com/gamingwithhomie/larp).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+- Under Wine/Proton (ported from gamingwithhomie/larp c68b138; each on only when Wine is detected, Windows
+  unchanged unless the variable is set):
+  - Pipeline workers get a 64 MiB stack: vkd3d-proton's DXIL to SPIR-V translation can recurse past 2 MiB
+    (`LARP_WORKER_STACK_MB`, `0` = default).
+  - No reserved (tiled) buffers, working around an NVIDIA GPU VA mapping failure under Proton + vkd3d-proton
+    (`LARP_WINE_NO_SPARSE=0` keeps them).
+  - A guarded block written again within 20 ms stays unguarded for 20 ms: fewer write faults and protection
+    changes, which are expensive under Wine (`LARP_GUARD_HOT`, `0` = off).
+
 ## [2026.12.06-amd-4.3-test1] – 2026-12-06 (pre-release)
 
 Test build for AMD Radeon RX 6000 (RDNA 2), on top of 2026.12.05-amd-4.2. Shader recompile: yes.

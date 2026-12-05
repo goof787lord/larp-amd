@@ -1665,6 +1665,25 @@ fn worker_count() -> usize {
     workers
 }
 
+/// The pipeline workers' stack size, if not the default (2 MiB).
+///
+/// The host driver compiles on these threads: under Wine, vkd3d-proton's
+/// DXIL to SPIR-V translation recurses deep enough to pass 2 MiB on some of
+/// the title's programs. `LARP_WORKER_STACK_MB=<n>` sets it (`0`: the
+/// default); unset, 64 MiB under Wine, the default elsewhere. Reserved, not
+/// committed: it costs address space, not memory.
+fn worker_stack() -> Option<usize> {
+    parse_worker_stack(std::env::var("LARP_WORKER_STACK_MB").ok().as_deref(), crate::host::on_wine())
+}
+
+fn parse_worker_stack(value: Option<&str>, wine: bool) -> Option<usize> {
+    match value.and_then(|v| v.trim().parse::<usize>().ok()) {
+        Some(0) => None,
+        Some(mb) => Some(mb.min(1024) << 20),
+        None => wine.then_some(64 << 20),
+    }
+}
+
 /// Starts the workers ([`worker_count`]) on first use.
 fn workers() -> bool {
     static RUNNING: OnceLock<bool> = OnceLock::new();
@@ -1672,9 +1691,11 @@ fn workers() -> bool {
         let mut running = false;
         let workers = worker_count();
         for i in 0..workers {
-            let spawned = std::thread::Builder::new()
-                .name(format!("larp-pipelines-{i}"))
-                .spawn(move || {
+            let mut builder = std::thread::Builder::new().name(format!("larp-pipelines-{i}"));
+            if let Some(stack) = worker_stack() {
+                builder = builder.stack_size(stack);
+            }
+            let spawned = builder.spawn(move || {
                     use windows::Win32::System::Threading::{
                         GetCurrentThread, GetCurrentThreadId, OpenThread, SetThreadPriority,
                         THREAD_PRIORITY_BELOW_NORMAL, THREAD_PRIORITY_LOWEST, THREAD_SET_LIMITED_INFORMATION,
@@ -1928,6 +1949,16 @@ fn left_out(shaders: &[Arc<Shader>]) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn worker_stack_is_64_mib_under_wine_unless_set() {
+        assert_eq!(parse_worker_stack(None, true), Some(64 << 20));
+        assert_eq!(parse_worker_stack(None, false), None);
+        assert_eq!(parse_worker_stack(Some("0"), true), None);
+        assert_eq!(parse_worker_stack(Some(" 16 "), false), Some(16 << 20));
+        assert_eq!(parse_worker_stack(Some("99999"), false), Some(1024 << 20));
+        assert_eq!(parse_worker_stack(Some("x"), true), Some(64 << 20));
+    }
 
     #[test]
     fn parse_wait_budget_handles_opt_in_values() {
