@@ -50,6 +50,14 @@ as stalls for the first minutes of a session, while ~20,000 pipelines are made i
 The overlay (`F9`) also shows VRAM near the card's budget on 16 GB cards; `--stream-budget <MB>`
 lowers the streamed-texture budget if texture streaming stutters.
 
+## Steady frame rate
+
+With no DLSS (Windows-only) and no FSR folder, the title upscales itself from 2/3 of the output, so a
+4K output on a 16 GB card with host ray tracing on is GPU-bound (overlay `F9`: GPU ~98 %, 20-25 fps
+against the 33 ms frame of the 30 fps cap). Lower the load in the `F10` menu, which applies at once:
+**Render scale (title's)** `1/2`, or **Resolution** `2560x1440` (next start). Edits to `settings.ini`
+while the game runs are not read, and the menu overwrites them.
+
 ## Saves
 
 Same layout as Windows: `Larp/data/7952987A/saves` and `.../storage`. Saves are compatible with
