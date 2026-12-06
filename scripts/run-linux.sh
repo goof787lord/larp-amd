@@ -20,7 +20,7 @@ fi
 export WINEPREFIX=${WINEPREFIX:-$HOME/.local/share/larp/pfx}
 export WINEDEBUG=${WINEDEBUG:--all}
 # vkd3d-proton must be the native d3d12/dxgi; Wine's own vkd3d lacks what the layer needs.
-export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:+$WINEDLLOVERRIDES;}mscoree,mshtml=;d3d12,d3d12core,dxgi=n,b"
+export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:+$WINEDLLOVERRIDES;}mscoree,mshtml=;d3d12,d3d12core,dxgi=n,b;d3dcompiler_47=n,b"
 [ -f "$LARP_GAME_DIR/game_scarlett_master.exe" ] || { echo "no game_scarlett_master.exe in $LARP_GAME_DIR" >&2; exit 1; }
 [ -f "$LARP_HOME/bin/larp.exe" ] || { echo "no larp.exe in $LARP_HOME/bin (see docs/linux.md)" >&2; exit 1; }
 mkdir -p "$LARP_HOME/data" "$LARP_HOME/cache"

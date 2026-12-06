@@ -33,6 +33,15 @@ D3D12 and the start fails with `host device: no D3D12 device ... Invalid paramet
 then `WaterTarget: no host copy` (exit 9). `scripts/run-linux.sh` sets them. The Agility SDK's
 `D3D12\` folder is not needed: vkd3d-proton does not read `D3D12SDKVersion`/`D3D12SDKPath`.
 
+## Lighting: Microsoft's `d3dcompiler_47.dll`
+
+The ray tracing passes are compiled at start with `D3DCompile`. Wine's built-in `d3dcompiler_47`
+cannot compile them (`host ray tracing: a pass of ours does not compile ... Method 'Load4' is not
+defined on type 'RWByteAddressBuffer'`), so host ray tracing stays off and the programs that use
+ray queries are dropped: the picture is dark and hazy. Put Microsoft's `d3dcompiler_47.dll`
+(`winetricks d3dcompiler_47`, or a copy from a Windows install) in `Larp/bin/` next to `larp.exe`;
+`scripts/run-linux.sh` already prefers it (`d3dcompiler_47=n,b`).
+
 ## Saves
 
 Same layout as Windows: `Larp/data/7952987A/saves` and `.../storage`. Saves are compatible with
