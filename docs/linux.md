@@ -47,7 +47,8 @@ ray queries are dropped: the picture is dark and hazy. Put Microsoft's `d3dcompi
 `scripts/run-linux.sh` sets `LARP_PIPELINE_WAIT_MS=8` (override it in the environment; `0` turns it
 off). Without it every new pipeline blocks the frame until vkd3d-proton has compiled it, which shows
 as stalls for the first minutes of a session, while ~20,000 pipelines are made in the background.
-The overlay (`F9`) also shows VRAM near the card's budget on 16 GB cards; `--stream-budget <MB>`
+`LARP_PRELOAD_THREADS=medium` (default `high`) also limits the background compile workers so they
+take less CPU from the game. Both switches are untested on a long session. The overlay (`F9`) also shows VRAM near the card's budget on 16 GB cards; `--stream-budget <MB>`
 lowers the streamed-texture budget if texture streaming stutters.
 
 ## Steady frame rate
