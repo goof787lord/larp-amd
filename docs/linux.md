@@ -1,0 +1,47 @@
+# Linux (Wine / Proton + vkd3d-proton)
+
+larp runs on Linux through Wine with **vkd3d-proton** as the D3D12 implementation. Any Vulkan GPU with
+the features the title needs (NVIDIA, AMD, Intel) works; only an NVIDIA RTX 5070 Ti (32-lane waves) has been tested.
+
+## Requirements
+
+- Proton Experimental (Steam) or another recent Wine (`ntsync` helps), and a prefix with vkd3d-proton installed
+  (a `umu-run`/Proton prefix has it).
+- A current Vulkan driver (Mesa RADV or NVIDIA proprietary).
+- The same game folder and `Larp\` layout as on Windows ([setup](setup-and-quickstart.md)).
+
+## Build
+
+```bash
+sudo pacman -S directx-shader-compiler        # or any native `dxc`; or set DXC=/path/to/dxc
+cargo install cargo-xwin
+cargo xwin build --release -p larp --target x86_64-pc-windows-msvc --locked
+```
+
+Copy `target/x86_64-pc-windows-msvc/release/larp.exe` to `Larp/bin/` and
+`target/shader-replace/` to `Larp/bin/shader-replace/` (build.rs compiles the replacements there).
+
+## Run
+
+```bash
+LARP_GAME_DIR=/path/to/game scripts/run-linux.sh              # Series X
+LARP_GAME_DIR=/path/to/game scripts/run-linux.sh --console series-s
+```
+
+**The overrides matter.** Without `WINEDLLOVERRIDES="d3d12,d3d12core,dxgi=n,b"` Wine uses its own
+D3D12 and the start fails with `host device: no D3D12 device ... Invalid parameter (0x80070057)`,
+then `WaterTarget: no host copy` (exit 9). `scripts/run-linux.sh` sets them. The Agility SDK's
+`D3D12\` folder is not needed: vkd3d-proton does not read `D3D12SDKVersion`/`D3D12SDKPath`.
+
+## Saves
+
+Same layout as Windows: `Larp/data/7952987A/saves` and `.../storage`. Saves are compatible with
+Darner, VIctory and FoxHound; keep a backup before the first run.
+
+## Known limits
+
+- A few compute programs that need a 64-lane wave are refused on 32-lane GPUs by vkd3d-proton
+  (`Required WaveSize range [64, 64]`, log line `host pipeline: refused`); three at the title screen
+  on an RTX 5070 Ti. The affected effects are not drawn.
+- DLSS/NGX and Reflex are Windows-only; FSR works where its DLLs are present.
+- Hardware ray tracing follows what vkd3d-proton exposes.

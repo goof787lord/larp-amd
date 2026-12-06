@@ -1,0 +1,31 @@
+#!/bin/bash
+# Run larp.exe on Linux under Wine/Proton with vkd3d-proton (D3D12 -> Vulkan).
+#
+#   LARP_GAME_DIR=/path/to/game scripts/run-linux.sh [larp run options]
+#
+# Environment (all optional except LARP_GAME_DIR):
+#   LARP_GAME_DIR  unpacked game folder (Linux path)
+#   LARP_HOME      folder with bin/larp.exe, data/, cache/   (default: repo root's ../Larp)
+#   WINE           wine binary          (default: Proton - Experimental's, else `wine`)
+#   WINEPREFIX     prefix with vkd3d-proton installed (default: ~/.local/share/larp/pfx)
+# See docs/linux.md.
+set -eu
+: "${LARP_GAME_DIR:?set LARP_GAME_DIR to the unpacked game folder}"
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+LARP_HOME=${LARP_HOME:-$HERE/../Larp}
+PROTON="$HOME/.local/share/Steam/steamapps/common/Proton - Experimental"
+if [ -z "${WINE:-}" ]; then
+  if [ -x "$PROTON/files/bin/wine" ]; then WINE=$PROTON/files/bin/wine; else WINE=wine; fi
+fi
+export WINEPREFIX=${WINEPREFIX:-$HOME/.local/share/larp/pfx}
+export WINEDEBUG=${WINEDEBUG:--all}
+# vkd3d-proton must be the native d3d12/dxgi; Wine's own vkd3d lacks what the layer needs.
+export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:+$WINEDLLOVERRIDES;}mscoree,mshtml=;d3d12,d3d12core,dxgi=n,b"
+[ -f "$LARP_GAME_DIR/game_scarlett_master.exe" ] || { echo "no game_scarlett_master.exe in $LARP_GAME_DIR" >&2; exit 1; }
+[ -f "$LARP_HOME/bin/larp.exe" ] || { echo "no larp.exe in $LARP_HOME/bin (see docs/linux.md)" >&2; exit 1; }
+mkdir -p "$LARP_HOME/data" "$LARP_HOME/cache"
+win() { printf 'Z:%s' "$(realpath "$1" | tr / '\\')"; }
+GAME=$(win "$LARP_GAME_DIR"); DATA=$(win "$LARP_HOME/data"); CACHE=$(win "$LARP_HOME/cache")
+export LARP_GAME_DIR=$GAME LARP_DATA_DIR=$DATA LARP_CACHE_DIR=$CACHE
+cd "$LARP_HOME/bin"
+exec "$WINE" larp.exe run --execute "$GAME\\game_scarlett_master.exe" "$@"

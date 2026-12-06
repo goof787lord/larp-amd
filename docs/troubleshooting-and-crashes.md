@@ -115,7 +115,7 @@ Match the **`+0x...`** offset after `dll` to the table below:
 - **GTX 10-Series (Pascal, e.g., GTX 1080 Ti) / Older GPUs Without DXR or Mesh Shaders:**
   - The game heavily uses DirectX 12 Ultimate features (Shader Model 6.6, hardware ray tracing / DXR, tiled resources). Cards without DXR / SM 6.6 (GTX 10-series, GTX 16-series) are not supported by Larp's GPU layer.
 - **Linux / Proton (`vkd3d-proton`):**
-  - Larp targets Windows 10/11 x64 D3D12 + NGX directly. For Linux/Proton, **Darner** currently includes dedicated Wine/Proton `/dev/shm` memory and compiler workarounds.
+  - Supported: see **[docs/linux.md](linux.md)**. `host device: no D3D12 device ... Invalid parameter` followed by `WaterTarget: no host copy` means Wine's own D3D12 was used: set `WINEDLLOVERRIDES="d3d12,d3d12core,dxgi=n,b"` (`scripts/run-linux.sh` does).
 
 ---
 
