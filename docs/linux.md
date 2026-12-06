@@ -42,6 +42,14 @@ ray queries are dropped: the picture is dark and hazy. Put Microsoft's `d3dcompi
 (`winetricks d3dcompiler_47`, or a copy from a Windows install) in `Larp/bin/` next to `larp.exe`;
 `scripts/run-linux.sh` already prefers it (`d3dcompiler_47=n,b`).
 
+## Frame hitches
+
+`scripts/run-linux.sh` sets `LARP_PIPELINE_WAIT_MS=8` (override it in the environment; `0` turns it
+off). Without it every new pipeline blocks the frame until vkd3d-proton has compiled it, which shows
+as stalls for the first minutes of a session, while ~20,000 pipelines are made in the background.
+The overlay (`F9`) also shows VRAM near the card's budget on 16 GB cards; `--stream-budget <MB>`
+lowers the streamed-texture budget if texture streaming stutters.
+
 ## Saves
 
 Same layout as Windows: `Larp/data/7952987A/saves` and `.../storage`. Saves are compatible with

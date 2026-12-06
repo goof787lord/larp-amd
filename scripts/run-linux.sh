@@ -24,6 +24,9 @@ export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:+$WINEDLLOVERRIDES;}mscoree,mshtml=;
 [ -f "$LARP_GAME_DIR/game_scarlett_master.exe" ] || { echo "no game_scarlett_master.exe in $LARP_GAME_DIR" >&2; exit 1; }
 [ -f "$LARP_HOME/bin/larp.exe" ] || { echo "no larp.exe in $LARP_HOME/bin (see docs/linux.md)" >&2; exit 1; }
 mkdir -p "$LARP_HOME/data" "$LARP_HOME/cache"
+# A new pipeline otherwise blocks the frame until it is compiled (the log says "draws and dispatches wait
+# for every pipeline being made, however long"): cap that wait so shader compiles do not hitch.
+export LARP_PIPELINE_WAIT_MS=${LARP_PIPELINE_WAIT_MS:-8}
 win() { printf 'Z:%s' "$(realpath "$1" | tr / '\\')"; }
 GAME=$(win "$LARP_GAME_DIR"); DATA=$(win "$LARP_HOME/data"); CACHE=$(win "$LARP_HOME/cache")
 export LARP_GAME_DIR=$GAME LARP_DATA_DIR=$DATA LARP_CACHE_DIR=$CACHE
