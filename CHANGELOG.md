@@ -8,7 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 - Under Wine/Proton the host system is named: a `host os` line at start (`Linux 6.12, wayland, Wine 11.0,
   Proton experimental-11.0-…`), the same line in `zip-logs`' `version.txt`, and a "host" row in the F9 panel.
-  `LARP_PROTON_VERSION` names Proton's release, which its wine does not report. Windows shows `Windows`
+  `zip-logs` also names the NVIDIA driver version under Wine (from `/proc/driver/nvidia/version`, without the
+  build host). `LARP_PROTON_VERSION` names Proton's release, which its wine does not report. Windows shows `Windows`
   and no panel row.
 
 ### Fixed

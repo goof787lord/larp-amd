@@ -40,6 +40,30 @@ pub fn wine() -> Option<&'static Wine> {
     WINE.get_or_init(query).as_ref()
 }
 
+/// The host's GPU driver under Wine, where the host names it: NVIDIA's
+/// kernel module version from `/proc/driver/nvidia/version` (read through
+/// Wine's `Z:` drive), e.g. `NVIDIA 620.85.02`. Only the version is kept:
+/// the file's line also names the machine the module was built on.
+pub fn gpu_driver() -> Option<String> {
+    wine()?;
+    let text = std::fs::read_to_string(r"Z:\proc\driver\nvidia\version").ok()?;
+    nvidia_version(&text).map(|v| format!("NVIDIA {v}"))
+}
+
+/// The first `<n>.<n>[.<n>]` word of the module's version line.
+fn nvidia_version(text: &str) -> Option<String> {
+    let line = text.lines().next()?;
+    line.split_whitespace()
+        .find(|w| {
+            let parts: Vec<&str> = w.split('.').collect();
+            (2..=3).contains(&parts.len())
+                && parts
+                    .iter()
+                    .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+        })
+        .map(str::to_owned)
+}
+
 /// One line for the log, `zip-logs` and the overlay: `Windows`, or e.g.
 /// `Linux 6.12.1, wayland, Wine 10.0 (wine-10.0 (Proton-10.0-3))`.
 pub fn summary() -> String {
@@ -190,6 +214,17 @@ mod tests {
         let mut bare = wine("");
         bare.session.clear();
         assert_eq!(describe(&bare), "Linux 6.12.1, Wine 10.0");
+    }
+
+    #[test]
+    fn the_nvidia_version_is_read_without_the_build_host() {
+        let line = "NVRM version: NVIDIA UNIX Open Kernel Module for x86_64  620.85.02  Release Build  (root@box)  \nGCC version: gcc 15\n";
+        assert_eq!(nvidia_version(line).as_deref(), Some("620.85.02"));
+        assert_eq!(
+            nvidia_version("NVRM version: NVIDIA UNIX x86_64 Kernel Module  550.144  Sun Jan 1"),
+            Some("550.144".to_owned())
+        );
+        assert_eq!(nvidia_version("nothing here"), None);
     }
 
     #[test]

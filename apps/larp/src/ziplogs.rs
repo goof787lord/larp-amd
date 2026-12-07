@@ -185,9 +185,10 @@ pub fn run() -> Result<()> {
     entries.push((
         "version.txt".to_owned(),
         format!(
-            "larp {}\nhost os: {}\n",
+            "larp {}\nhost os: {}\n{}",
             option_env!("LARP_VERSION").unwrap_or("source"),
-            larp_core::host_os::summary()
+            larp_core::host_os::summary(),
+            larp_core::host_os::gpu_driver().map_or(String::new(), |d| format!("gpu driver: {d}\n"))
         )
         .into_bytes(),
     ));
