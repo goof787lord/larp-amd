@@ -47,8 +47,20 @@ ray queries are dropped: the picture is dark and hazy. Put Microsoft's `d3dcompi
 `scripts/run-linux.sh` sets `LARP_PIPELINE_WAIT_MS=8` (override it in the environment; `0` turns it
 off). Without it every new pipeline blocks the frame until vkd3d-proton has compiled it, which shows
 as stalls for the first minutes of a session, while ~20,000 pipelines are made in the background.
-`LARP_PRELOAD_THREADS=medium` (default `high`) also limits the background compile workers so they
-take less CPU from the game. Both switches are untested on a long session. The overlay (`F9`) also shows VRAM near the card's budget on 16 GB cards; `--stream-budget <MB>`
+
+## Start-up compilation
+
+larp holds the title at its menu while it makes the pipelines of earlier runs. With the default
+`LARP_PIPELINE_HOLD=all` that is the whole list. After an update that changes the shader translator,
+every shader is translated again and the list is made from scratch: about 50,000 pipelines at 2–4 a
+second under Wine on a 16-thread CPU, which is several hours. `scripts/run-linux.sh` therefore sets
+`LARP_PIPELINE_HOLD=drawn`: the menu waits only for the pipelines that earlier runs drew and
+dispatched (`cache/pipelines/drawn-pipelines.txt`, `dispatched-pipelines.txt`), and the rest is made
+beside the game by `LARP_PIPELINE_BACKGROUND_THREADS` workers (default 2). Translated shaders
+(`cache/shaders/`) and compiled pipelines (vkd3d-proton's blobs in `cache/pipelines/`) are written as
+they are made, so a start after a closed or crashed session goes on where it stopped. Keep
+`LARP_CACHE_DIR` the same between runs. While held, the compile workers are one per logical
+processor by default; leave `LARP_PRELOAD_THREADS` unset to keep that. The overlay (`F9`) also shows VRAM near the card's budget on 16 GB cards; `--stream-budget <MB>`
 lowers the streamed-texture budget if texture streaming stutters.
 
 ## Steady frame rate

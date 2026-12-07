@@ -27,9 +27,10 @@ mkdir -p "$LARP_HOME/data" "$LARP_HOME/cache"
 # A new pipeline otherwise blocks the frame until it is compiled (the log says "draws and dispatches wait
 # for every pipeline being made, however long"): cap that wait so shader compiles do not hitch.
 export LARP_PIPELINE_WAIT_MS=${LARP_PIPELINE_WAIT_MS:-8}
-# Fewer background compile workers (default high = 75% of the threads) leave CPU to the title and the
-# driver while new pipelines are made.
-export LARP_PRELOAD_THREADS=${LARP_PRELOAD_THREADS:-medium}
+# Hold the title at its menu only for the pipelines earlier runs drew and dispatched, not for the whole
+# list (tens of thousands after a translator update, hours under Wine); the rest is made beside the game.
+# Every made pipeline is kept in the cache folder, so the next start only makes what is new.
+export LARP_PIPELINE_HOLD=${LARP_PIPELINE_HOLD:-drawn}
 win() { printf 'Z:%s' "$(realpath "$1" | tr / '\\')"; }
 GAME=$(win "$LARP_GAME_DIR"); DATA=$(win "$LARP_HOME/data"); CACHE=$(win "$LARP_HOME/cache")
 export LARP_GAME_DIR=$GAME LARP_DATA_DIR=$DATA LARP_CACHE_DIR=$CACHE
