@@ -1,5 +1,6 @@
 //! `larp zip-logs`: bundles the latest logs and settings into a single `.zip`
-//! with the Windows username stripped out for safe bug reporting.
+//! with the Windows username (and under Wine the host user's home) stripped
+//! out for safe bug reporting.
 
 use std::fs::{self, File};
 use std::io::Write;
@@ -17,6 +18,44 @@ fn sanitize_text(input: &str) -> String {
             out = out.replace(&format!("C:/Users/{user}"), "C:/Users/<user>");
         }
     }
+    // Under Wine the host's own user shows in Linux paths (`/home/<user>`,
+    // `Z:\home\<user>`) and Wine's drive letters for the home folder.
+    for var in ["USER", "LOGNAME"] {
+        if let Ok(user) = std::env::var(var) {
+            out = redact_home(&out, &user);
+        }
+    }
+    out
+}
+
+/// `user` replaced by `<user>` where it is a whole path component after
+/// `/home/`, `\home\` or a Wine drive letter (`S:\`, `s:/`), followed by a
+/// separator, a quote, white space or the end: `al` leaves `/home/alice`.
+fn redact_home(text: &str, user: &str) -> String {
+    if user.len() < 2 {
+        return text.to_owned();
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(user) {
+        let (before, after) = (&rest[..at], &rest[at + user.len()..]);
+        let lead = before.ends_with("/home/")
+            || before.ends_with("\\home\\")
+            || before.len() >= 3 && {
+                let b = before.as_bytes();
+                b[b.len() - 3].is_ascii_alphabetic()
+                    && b[b.len() - 2] == b':'
+                    && matches!(b[b.len() - 1], b'\\' | b'/')
+            };
+        let tail = after
+            .chars()
+            .next()
+            .is_none_or(|c| matches!(c, '/' | '\\' | '"' | '\'') || c.is_whitespace());
+        out.push_str(before);
+        out.push_str(if lead && tail { "<user>" } else { user });
+        rest = after;
+    }
+    out.push_str(rest);
     out
 }
 
@@ -145,7 +184,12 @@ pub fn run() -> Result<()> {
     // one (the same version the `--version` line prints).
     entries.push((
         "version.txt".to_owned(),
-        format!("larp {}\n", option_env!("LARP_VERSION").unwrap_or("source")).into_bytes(),
+        format!(
+            "larp {}\nhost os: {}\n",
+            option_env!("LARP_VERSION").unwrap_or("source"),
+            larp_core::host_os::summary()
+        )
+        .into_bytes(),
     ));
     let mut add_file = |zip_name: String, path: &Path| add_text_file(&mut entries, zip_name, path);
 
@@ -210,6 +254,42 @@ pub fn run() -> Result<()> {
     let kb = fs::metadata(&zip_path).map_or(0, |m| m.len()).div_ceil(1024);
     println!("Logs zipped ({kb} KB, Windows username stripped): {}", zip_path.display());
     Ok(())
+}
+
+#[cfg(test)]
+mod redaction_tests {
+    use super::redact_home;
+
+    #[test]
+    fn a_linux_home_is_redacted_in_both_slash_forms() {
+        let line = r"cache Z:\home\alice\Larp\cache and /home/alice/Larp/bin";
+        assert_eq!(
+            redact_home(line, "alice"),
+            r"cache Z:\home\<user>\Larp\cache and /home/<user>/Larp/bin"
+        );
+        assert_eq!(
+            redact_home("/home/al/x", "a"),
+            "/home/al/x",
+            "too short a name is left"
+        );
+        assert_eq!(
+            redact_home(r"file=S:\alice\Larp\bin\x.dxil", "alice"),
+            r"file=S:\<user>\Larp\bin\x.dxil"
+        );
+        assert_eq!(
+            redact_home("/home/alice/x", "al"),
+            "/home/alice/x",
+            "a longer name is not cut"
+        );
+        assert_eq!(
+            redact_home(r"s:/alice and S:\alice", "alice"),
+            r"s:/<user> and S:\<user>"
+        );
+        assert_eq!(
+            redact_home("alice wrote /home/alice", "alice"),
+            "alice wrote /home/<user>"
+        );
+    }
 }
 
 #[cfg(test)]

@@ -1,0 +1,230 @@
+//! The system larp runs on: Windows, or Wine (Proton) on another OS.
+//!
+//! Wine's ntdll exports `wine_get_version`, `wine_get_build_id` and
+//! `wine_get_host_version`; Windows' does not. Proton's build id names
+//! Proton. The desktop session (Wayland or X11) is read from the
+//! environment Wine passes through from the host. Nothing here names a
+//! user or a path, so the line can go into logs and bug reports as it is.
+
+use std::sync::OnceLock;
+
+/// Wine as this process sees it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Wine {
+    /// `wine_get_version`, e.g. `10.0`.
+    pub version: String,
+    /// `wine_get_build_id`, e.g. `wine-10.0 (Proton-10.0-3)`.
+    pub build: String,
+    /// The host's system name and release, e.g. `Linux` and `6.12.1`.
+    pub system: String,
+    pub release: String,
+    /// `wayland`, `x11` or empty, from the host's session variables.
+    pub session: String,
+    /// Proton's release where the launcher names it (`LARP_PROTON_VERSION`,
+    /// which `scripts/run-linux.sh` reads from Proton's `version` file),
+    /// e.g. `experimental-11.0-20261112`; Proton's wine reports only
+    /// `wine-11.0` as its build.
+    pub proton_version: String,
+}
+
+impl Wine {
+    /// Whether the build is Proton's (Valve's or a derivative such as GE).
+    pub fn proton(&self) -> bool {
+        !self.proton_version.is_empty() || self.build.to_ascii_lowercase().contains("proton")
+    }
+}
+
+/// Wine, if this process runs under it (looked up once).
+pub fn wine() -> Option<&'static Wine> {
+    static WINE: OnceLock<Option<Wine>> = OnceLock::new();
+    WINE.get_or_init(query).as_ref()
+}
+
+/// One line for the log, `zip-logs` and the overlay: `Windows`, or e.g.
+/// `Linux 6.12.1, wayland, Wine 10.0 (wine-10.0 (Proton-10.0-3))`.
+pub fn summary() -> String {
+    match wine() {
+        None => "Windows".to_owned(),
+        Some(w) => describe(w),
+    }
+}
+
+fn describe(w: &Wine) -> String {
+    let mut parts = Vec::new();
+    let host = format!("{} {}", w.system, w.release);
+    if !host.trim().is_empty() {
+        parts.push(host.trim().to_owned());
+    }
+    if !w.session.is_empty() {
+        parts.push(w.session.clone());
+    }
+    let wine = if w.build.is_empty() || w.build == format!("wine-{}", w.version) {
+        format!("Wine {}", w.version)
+    } else {
+        format!("Wine {} ({})", w.version, w.build)
+    };
+    parts.push(wine);
+    if !w.proton_version.is_empty() {
+        parts.push(format!("Proton {}", w.proton_version));
+    }
+    parts.join(", ")
+}
+
+/// The session type as the host sets it. Wine renames the host's `XDG_*`
+/// variables to `WINE_HOST_XDG_*` and leaves `WAYLAND_DISPLAY` out, so:
+/// `WINE_HOST_XDG_SESSION_TYPE`, then `XDG_SESSION_TYPE`, then
+/// `WAYLAND_DISPLAY` or a `DESKTOP_SESSION` under `wayland-sessions`, then
+/// `x11` where `DISPLAY` is set.
+fn session(var: impl Fn(&str) -> Option<String>) -> String {
+    let set = |k: &str| {
+        var(k)
+            .map(|v| v.trim().to_owned())
+            .filter(|v| !v.is_empty())
+    };
+    if let Some(kind) = set("WINE_HOST_XDG_SESSION_TYPE").or_else(|| set("XDG_SESSION_TYPE")) {
+        return kind.to_ascii_lowercase();
+    }
+    if set("WAYLAND_DISPLAY").is_some()
+        || set("DESKTOP_SESSION").is_some_and(|d| d.contains("wayland-sessions"))
+    {
+        return "wayland".to_owned();
+    }
+    if set("DISPLAY").is_some() {
+        return "x11".to_owned();
+    }
+    String::new()
+}
+
+#[cfg(windows)]
+fn query() -> Option<Wine> {
+    use std::ffi::{CStr, c_char};
+    use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
+    type Text = unsafe extern "C" fn() -> *const c_char;
+    type Host = unsafe extern "C" fn(*mut *const c_char, *mut *const c_char);
+    type Proc = unsafe extern "system" fn() -> isize;
+    // SAFETY: ntdll is always loaded; the exports, where Wine has them,
+    // return static NUL-terminated strings.
+    unsafe {
+        let ntdll = GetModuleHandleA(c"ntdll.dll".as_ptr().cast());
+        if ntdll.is_null() {
+            return None;
+        }
+        let version: Text = std::mem::transmute::<Proc, Text>(GetProcAddress(
+            ntdll,
+            c"wine_get_version".as_ptr().cast(),
+        )?);
+        let text = |p: *const c_char| {
+            if p.is_null() {
+                String::new()
+            } else {
+                CStr::from_ptr(p).to_string_lossy().into_owned()
+            }
+        };
+        let build = GetProcAddress(ntdll, c"wine_get_build_id".as_ptr().cast())
+            .map(|f| text(std::mem::transmute::<Proc, Text>(f)()))
+            .unwrap_or_default();
+        let (mut system, mut release) = (std::ptr::null(), std::ptr::null());
+        if let Some(f) = GetProcAddress(ntdll, c"wine_get_host_version".as_ptr().cast()) {
+            std::mem::transmute::<Proc, Host>(f)(&mut system, &mut release);
+        }
+        Some(Wine {
+            version: text(version()),
+            build,
+            system: text(system),
+            release: text(release),
+            session: session(|k| std::env::var(k).ok()),
+            proton_version: std::env::var("LARP_PROTON_VERSION")
+                .unwrap_or_default()
+                .trim()
+                .to_owned(),
+        })
+    }
+}
+
+#[cfg(not(windows))]
+fn query() -> Option<Wine> {
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn wine(build: &str) -> Wine {
+        Wine {
+            version: "10.0".into(),
+            build: build.into(),
+            system: "Linux".into(),
+            release: "6.12.1".into(),
+            session: "wayland".into(),
+            proton_version: String::new(),
+        }
+    }
+
+    #[test]
+    fn proton_is_read_from_the_build_id() {
+        assert!(wine("wine-10.0 (Proton-10.0-3)").proton());
+        assert!(wine("wine-10.0-GE-Proton10-25").proton());
+        assert!(!wine("wine-10.0").proton());
+        let named = Wine {
+            proton_version: "experimental-11.0-20261112".into(),
+            ..wine("wine-10.0")
+        };
+        assert!(named.proton());
+        assert_eq!(
+            describe(&named),
+            "Linux 6.12.1, wayland, Wine 10.0, Proton experimental-11.0-20261112"
+        );
+    }
+
+    #[test]
+    fn the_summary_names_host_session_and_wine() {
+        assert_eq!(
+            describe(&wine("wine-10.0 (Proton-10.0-3)")),
+            "Linux 6.12.1, wayland, Wine 10.0 (wine-10.0 (Proton-10.0-3))"
+        );
+        assert_eq!(
+            describe(&wine("wine-10.0")),
+            "Linux 6.12.1, wayland, Wine 10.0"
+        );
+        let mut bare = wine("");
+        bare.session.clear();
+        assert_eq!(describe(&bare), "Linux 6.12.1, Wine 10.0");
+    }
+
+    #[test]
+    fn the_session_prefers_xdg_then_wayland_then_x11() {
+        let env = |pairs: &'static [(&'static str, &'static str)]| {
+            move |k: &str| {
+                pairs
+                    .iter()
+                    .find(|(n, _)| *n == k)
+                    .map(|(_, v)| v.to_string())
+            }
+        };
+        assert_eq!(
+            session(env(&[
+                ("WINE_HOST_XDG_SESSION_TYPE", "wayland"),
+                ("DISPLAY", ":0")
+            ])),
+            "wayland"
+        );
+        assert_eq!(
+            session(env(&[("XDG_SESSION_TYPE", "Wayland"), ("DISPLAY", ":0")])),
+            "wayland"
+        );
+        assert_eq!(
+            session(env(&[
+                (
+                    "DESKTOP_SESSION",
+                    "/usr/share/wayland-sessions/plasma.desktop"
+                ),
+                ("DISPLAY", ":0")
+            ])),
+            "wayland"
+        );
+        assert_eq!(session(env(&[("WAYLAND_DISPLAY", "wayland-0")])), "wayland");
+        assert_eq!(session(env(&[("DISPLAY", ":0")])), "x11");
+        assert_eq!(session(env(&[])), "");
+    }
+}

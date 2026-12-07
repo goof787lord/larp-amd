@@ -562,6 +562,19 @@ mod sampler {
                 option_env!("LARP_VERSION").unwrap_or("source"),
                 Tone::Dim,
             ));
+            // Under Wine: the host system and Wine's build, for screenshots
+            // in bug reports (Windows shows no such row).
+            if let Some(wine) = larp_core::host_os::wine() {
+                let host = if wine.proton() { "Proton" } else { "Wine" };
+                rows.push(line(
+                    larp_core::i18n::text("perf.host"),
+                    format!("{} {} · {host} {}", wine.system, wine.release, wine.version)
+                        .trim_start_matches([' ', '·'])
+                        .trim_start()
+                        .to_owned(),
+                    Tone::Dim,
+                ));
+            }
             if let Some(session) = session() {
                 rows.push(line(larp_core::i18n::text("perf.session"), session, Tone::Value));
             }

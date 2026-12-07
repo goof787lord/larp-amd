@@ -56,6 +56,7 @@
     "perf.resolution": "解析度",
     "perf.rt_idle": "閒置",
     "perf.session": "執行時間",
+    "perf.host": "系統",
     "perf.shared": "共享視訊記憶體",
     "perf.smaller_pools": "其餘較小記憶體池",
     "perf.title_own": "遊戲內建",

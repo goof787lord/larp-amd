@@ -56,6 +56,7 @@
     "perf.resolution": "résolution",
     "perf.rt_idle": "inactif",
     "perf.session": "session",
+    "perf.host": "système",
     "perf.shared": "partagée",
     "perf.smaller_pools": "petits pools",
     "perf.title_own": "celui du jeu",

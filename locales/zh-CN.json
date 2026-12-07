@@ -56,6 +56,7 @@
     "perf.resolution": "分辨率",
     "perf.rt_idle": "空闲",
     "perf.session": "运行时长",
+    "perf.host": "系统",
     "perf.shared": "共享显存",
     "perf.smaller_pools": "其余较小内存池",
     "perf.title_own": "游戏自带",
