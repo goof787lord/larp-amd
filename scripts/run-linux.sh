@@ -23,7 +23,21 @@ export WINEDEBUG=${WINEDEBUG:--all}
 export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:+$WINEDLLOVERRIDES;}mscoree,mshtml=;d3d12,d3d12core,dxgi=n,b;d3dcompiler_47=n,b"
 [ -f "$LARP_GAME_DIR/game_scarlett_master.exe" ] || { echo "no game_scarlett_master.exe in $LARP_GAME_DIR" >&2; exit 1; }
 [ -f "$LARP_HOME/bin/larp.exe" ] || { echo "no larp.exe in $LARP_HOME/bin (see docs/linux.md)" >&2; exit 1; }
-mkdir -p "$LARP_HOME/data" "$LARP_HOME/cache"
+mkdir -p "$LARP_HOME/data" "$LARP_HOME/cache" "$WINEPREFIX"
+# A new prefix has Wine's own d3d12/dxgi, which give "host device: no D3D12 device". With Proton's wine,
+# put Proton's vkd3d-proton and DXVK DLLs into the prefix's system32 where they are not there yet.
+SYS32="$WINEPREFIX/drive_c/windows/system32"
+LIB="$(dirname "$(dirname "$WINE")")/lib/wine"
+if [ -d "$LIB/vkd3d-proton/x86_64-windows" ]; then
+  [ -f "$SYS32/kernel32.dll" ] || "$WINE" wineboot -u >/dev/null 2>&1 || true
+  for pair in vkd3d-proton/d3d12.dll vkd3d-proton/d3d12core.dll dxvk/dxgi.dll; do
+    from="$LIB/${pair%%/*}/x86_64-windows/${pair#*/}"
+    to="$SYS32/${pair#*/}"
+    if [ -f "$from" ] && ! cmp -s "$from" "$to"; then
+      cp -f "$from" "$to" && echo "prefix: ${pair#*/} from Proton's ${pair%%/*}"
+    fi
+  done
+fi
 # A new pipeline otherwise blocks the frame until it is compiled (the log says "draws and dispatches wait
 # for every pipeline being made, however long"): cap that wait so shader compiles do not hitch.
 export LARP_PIPELINE_WAIT_MS=${LARP_PIPELINE_WAIT_MS:-8}

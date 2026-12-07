@@ -5,8 +5,10 @@ the features the title needs (NVIDIA, AMD, Intel) works; only an NVIDIA RTX 5070
 
 ## Requirements
 
-- Proton Experimental (Steam) or another recent Wine (`ntsync` helps), and a prefix with vkd3d-proton installed
-  (a `umu-run`/Proton prefix has it).
+- Proton Experimental (Steam) or another recent Wine (`ntsync` helps), and a prefix with vkd3d-proton installed.
+  With Proton's wine, `scripts/run-linux.sh` creates the prefix (`WINEPREFIX`, default
+  `~/.local/share/larp/pfx`) and copies Proton's vkd3d-proton `d3d12`/`d3d12core` and DXVK `dxgi` into it;
+  without them the log says `host device: no D3D12 device`.
 - A current Vulkan driver (Mesa RADV or NVIDIA proprietary).
 - The same game folder and `Larp\` layout as on Windows ([setup](setup-and-quickstart.md)).
 
@@ -15,6 +17,7 @@ the features the title needs (NVIDIA, AMD, Intel) works; only an NVIDIA RTX 5070
 ```bash
 sudo pacman -S directx-shader-compiler        # or any native `dxc`; or set DXC=/path/to/dxc
 cargo install cargo-xwin
+rustup target add x86_64-pc-windows-msvc
 cargo xwin build --release -p larp --target x86_64-pc-windows-msvc --locked
 ```
 
