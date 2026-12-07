@@ -70,11 +70,28 @@ lowers the streamed-texture budget if texture streaming stutters.
 
 ## Steady frame rate
 
-With no DLSS (Windows-only) and no FSR folder, the title upscales itself from 2/3 of the output, so a
-4K output on a 16 GB card with host ray tracing on is GPU-bound (overlay `F9`: GPU ~98 %, 20-25 fps
-against the 33 ms frame of the 30 fps cap). Lower the load in the `F10` menu, which applies at once:
-**Render scale (title's)** `1/2`, or **Resolution** `2560x1440` (next start). Edits to `settings.ini`
-while the game runs are not read, and the menu overwrites them.
+Without DLSS or FSR the title upscales itself from 2/3 of the output, so a 4K output on a 16 GB card
+with host ray tracing on is GPU-bound (overlay `F9`: GPU ~98 %, 20-25 fps against the 33 ms frame of
+the 30 fps cap). Lower the load in the `F10` menu, which applies at once: **Render scale (title's)**
+`1/2`, or **Resolution** `2560x1440` (next start). Edits to `settings.ini` while the game runs are not
+read, and the menu overwrites them.
+
+## DLSS and DLSS frame generation
+
+DLSS works under Proton on NVIDIA cards through the prefix's NVAPI and NGX: `nvapi64.dll`
+(dxvk-nvapi) and `nvngx.dll`/`_nvngx.dll` (the driver's `/usr/lib/nvidia/wine`) in the prefix's
+`drive_c/windows/system32`, as a Proton prefix with NVAPI enabled has them. larp then needs only the
+model DLLs: put `nvngx_dlss.dll` (and `nvngx_dlssg.dll` for frame generation) in `Larp/bin/dlss`,
+which `scripts/run-linux.sh` names in `LARP_DLSS_PATH` when it exists (or set `LARP_DLSS_PATH` to
+another folder as a Wine path, for example `Z:\home\you\dlss`). Without
+them the log says `DLSS is not available (SuperSampling.Available Some(0) ...; model folder none)`.
+With them it says `DLSS: NGX core C:\Windows\System32\_nvngx.dll, model folder ...` and
+`frame generation by DLSS available`. Set `upscaler = dlss`, `upscaler_mode` and, for frame
+generation, `frame_generation = 2x` and `frame_generator = dlss` in `settings.ini` (or `F10`).
+
+Measured on an RTX 5070 Ti, 4K output, DLSS performance (1920x1088 rendered), 2x: about 23
+rendered and 49 shown pictures a second. Frame generation smooths what is shown; input still
+follows the rendered rate.
 
 ## Saves
 
@@ -86,5 +103,6 @@ Darner, VIctory and FoxHound; keep a backup before the first run.
 - A few compute programs that need a 64-lane wave are refused on 32-lane GPUs by vkd3d-proton
   (`Required WaveSize range [64, 64]`, log line `host pipeline: refused`); three at the title screen
   on an RTX 5070 Ti. The affected effects are not drawn.
-- DLSS/NGX and Reflex are Windows-only; FSR works where its DLLs are present.
+- DLSS, DLSS frame generation and Reflex work on NVIDIA through Proton's NVAPI/NGX (see above);
+  FSR works where its DLLs are present.
 - Hardware ray tracing follows what vkd3d-proton exposes.

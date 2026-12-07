@@ -38,5 +38,7 @@ export LARP_PIPELINE_HOLD_COMPUTE=${LARP_PIPELINE_HOLD_COMPUTE:-all}
 win() { printf 'Z:%s' "$(realpath "$1" | tr / '\\')"; }
 GAME=$(win "$LARP_GAME_DIR"); DATA=$(win "$LARP_HOME/data"); CACHE=$(win "$LARP_HOME/cache")
 export LARP_GAME_DIR=$GAME LARP_DATA_DIR=$DATA LARP_CACHE_DIR=$CACHE
+# DLSS's model DLLs (nvngx_dlss.dll, nvngx_dlssg.dll), where the launchers on Windows look for them.
+[ -n "${LARP_DLSS_PATH:-}" ] || [ ! -d "$LARP_HOME/bin/dlss" ] || export LARP_DLSS_PATH="$(win "$LARP_HOME/bin/dlss")"
 cd "$LARP_HOME/bin"
 exec "$WINE" larp.exe run --execute "$GAME\\game_scarlett_master.exe" "$@"
