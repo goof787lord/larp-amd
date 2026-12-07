@@ -31,6 +31,10 @@ export LARP_PIPELINE_WAIT_MS=${LARP_PIPELINE_WAIT_MS:-8}
 # list (tens of thousands after a translator update, hours under Wine); the rest is made beside the game.
 # Every made pipeline is kept in the cache folder, so the next start only makes what is new.
 export LARP_PIPELINE_HOLD=${LARP_PIPELINE_HOLD:-drawn}
+# Also with no list of drawn pipelines yet (a first run, or one after a translator update).
+export LARP_PIPELINE_HOLD_MIN=${LARP_PIPELINE_HOLD_MIN:-0}
+# Every compute pipeline before the menu: one made in play stalls the title 0.3 to 4 s under Wine.
+export LARP_PIPELINE_HOLD_COMPUTE=${LARP_PIPELINE_HOLD_COMPUTE:-all}
 win() { printf 'Z:%s' "$(realpath "$1" | tr / '\\')"; }
 GAME=$(win "$LARP_GAME_DIR"); DATA=$(win "$LARP_HOME/data"); CACHE=$(win "$LARP_HOME/cache")
 export LARP_GAME_DIR=$GAME LARP_DATA_DIR=$DATA LARP_CACHE_DIR=$CACHE

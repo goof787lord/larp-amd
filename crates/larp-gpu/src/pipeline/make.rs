@@ -228,15 +228,20 @@ impl Pending {
     /// Whether a `drawn` hold makes it before the title gets its input
     /// ([`hold_drawn`]): a graphics pipeline draws of earlier runs asked
     /// for, a compute pipeline dispatches of earlier runs asked for, and
-    /// every compute pipeline while no dispatch is listed (a list of the
-    /// builds before this). A dispatch with a compute pipeline not made
+    /// every compute pipeline while fewer than [`DISPATCHED_LIST_MIN`]
+    /// dispatches are listed (a list of the builds before this, or of a run
+    /// that hardly dispatched). A dispatch with a compute pipeline not made
     /// waits for it whatever it costs (what it writes is read by later
     /// passes and frames, [`Pending::lasting`]); with the list those are
-    /// the few the earlier runs did not dispatch.
+    /// the few the earlier runs did not dispatch. With a list of one entry
+    /// the world's loading waited 0.3 to 3 s for each of its compute
+    /// pipelines in turn under Wine, which stood as a freeze of minutes;
+    /// `LARP_PIPELINE_HOLD_COMPUTE=all` makes every compute pipeline first
+    /// whatever the list ([`hold_every_compute`]).
     fn first_lane(&self) -> bool {
         if self.computes() {
             let dispatched = dispatched_list();
-            dispatched.is_empty() || dispatched.contains(&self.key)
+            hold_every_compute() || dispatched.len() < DISPATCHED_LIST_MIN || dispatched.contains(&self.key)
         } else {
             drawn_before(&self.key)
         }
@@ -417,7 +422,7 @@ fn dispatched_list() -> &'static HashSet<String> {
 ///   ([`Pending::lasting`]).
 ///
 /// `drawn` stands as `all` when the drawn list has fewer than
-/// [`DRAWN_HOLD_MIN`] entries (a first run, `LARP_KEEP_DRAWN=0`): the world
+/// [`drawn_hold_min`] entries (a first run, `LARP_KEEP_DRAWN=0`): the world
 /// would start with most of what it draws not made.
 fn hold_drawn() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
@@ -427,10 +432,11 @@ fn hold_drawn() -> bool {
             return false;
         }
         let drawn = drawn_list().len();
-        if drawn < DRAWN_HOLD_MIN {
+        let needed = drawn_hold_min();
+        if drawn < needed {
             tracing::warn!(
                 drawn,
-                needed = DRAWN_HOLD_MIN,
+                needed,
                 keep_drawn = keep_drawn(),
                 "pipelines: LARP_PIPELINE_HOLD=drawn, but the drawn list is too short; the title is held until every \
                  queued pipeline is made"
@@ -441,7 +447,7 @@ fn hold_drawn() -> bool {
         tracing::info!(
             drawn,
             dispatched,
-            every_compute_pipeline = dispatched == 0,
+            every_compute_pipeline = hold_every_compute() || dispatched < DISPATCHED_LIST_MIN,
             background_workers = background_workers(),
             "pipelines: the title is held for the pipelines draws and dispatches of earlier runs asked for, the \
              rest is made after it in the background (LARP_PIPELINE_HOLD=drawn)"
@@ -452,6 +458,39 @@ fn hold_drawn() -> bool {
 
 /// Entries the drawn list needs for a `drawn` hold ([`hold_drawn`]).
 const DRAWN_HOLD_MIN: usize = 200;
+
+/// Entries the dispatched list needs before a `drawn` hold makes only the
+/// compute pipelines it names ([`Pending::first_lane`]); with fewer it
+/// makes every compute pipeline.
+const DISPATCHED_LIST_MIN: usize = 200;
+
+/// `LARP_PIPELINE_HOLD_COMPUTE` (`dispatched`, the default, or `all`):
+/// whether a `drawn` hold makes every compute pipeline, not only those the
+/// dispatched list names ([`Pending::first_lane`]). Under Wine one made in
+/// play costs the title 0.3 to 4 s on its own thread, and a world's
+/// loading meets them one after another.
+fn hold_every_compute() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| parse_hold_every_compute(std::env::var("LARP_PIPELINE_HOLD_COMPUTE").ok().as_deref()))
+}
+
+fn parse_hold_every_compute(value: Option<&str>) -> bool {
+    value.is_some_and(|v| v.trim().eq_ignore_ascii_case("all"))
+}
+
+/// `LARP_PIPELINE_HOLD_MIN` (default [`DRAWN_HOLD_MIN`]): the entries the
+/// drawn list needs for a `drawn` hold. `0` holds for the first lane even
+/// with no list (every compute pipeline and what the title asks for), for
+/// hosts where making the whole list takes hours (Wine after a change to
+/// the translation); draws then wait for, or with `LARP_PIPELINE_WAIT_MS`
+/// drop, the graphics pipelines not made yet.
+fn drawn_hold_min() -> usize {
+    parse_drawn_hold_min(std::env::var("LARP_PIPELINE_HOLD_MIN").ok().as_deref())
+}
+
+fn parse_drawn_hold_min(value: Option<&str>) -> usize {
+    value.and_then(|v| v.trim().parse::<usize>().ok()).unwrap_or(DRAWN_HOLD_MIN)
+}
 
 fn parse_hold_drawn(value: Option<&str>) -> bool {
     value.is_some_and(|v| v.trim().eq_ignore_ascii_case("drawn"))
@@ -2007,6 +2046,21 @@ mod tests {
         assert_eq!(parse_background_workers(Some(" 4 ")), 4);
         assert_eq!(parse_background_workers(Some("0")), 1);
         assert_eq!(parse_background_workers(Some("99")), 32);
+    }
+
+    #[test]
+    fn drawn_hold_min_defaults_and_takes_zero() {
+        assert_eq!(parse_drawn_hold_min(None), DRAWN_HOLD_MIN);
+        assert_eq!(parse_drawn_hold_min(Some("x")), DRAWN_HOLD_MIN);
+        assert_eq!(parse_drawn_hold_min(Some(" 0 ")), 0);
+        assert_eq!(parse_drawn_hold_min(Some("50")), 50);
+    }
+
+    #[test]
+    fn hold_every_compute_only_for_all() {
+        assert!(!parse_hold_every_compute(None));
+        assert!(!parse_hold_every_compute(Some("dispatched")));
+        assert!(parse_hold_every_compute(Some(" All ")));
     }
 
     #[test]

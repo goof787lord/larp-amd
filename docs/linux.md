@@ -54,11 +54,16 @@ larp holds the title at its menu while it makes the pipelines of earlier runs. W
 `LARP_PIPELINE_HOLD=all` that is the whole list. After an update that changes the shader translator,
 every shader is translated again and the list is made from scratch: about 50,000 pipelines at 2–4 a
 second under Wine on a 16-thread CPU, which is several hours. `scripts/run-linux.sh` therefore sets
-`LARP_PIPELINE_HOLD=drawn`: the menu waits only for the pipelines that earlier runs drew and
-dispatched (`cache/pipelines/drawn-pipelines.txt`, `dispatched-pipelines.txt`), and the rest is made
+`LARP_PIPELINE_HOLD=drawn` with `LARP_PIPELINE_HOLD_MIN=0`: the menu waits only for the pipelines
+that earlier runs drew and dispatched (`cache/pipelines/drawn-pipelines.txt`,
+`dispatched-pipelines.txt`; every compute pipeline while fewer than 200 are listed), also when that list is
+still empty. It also sets `LARP_PIPELINE_HOLD_COMPUTE=all`: every compute pipeline is made before
+the menu, because one made in play stalls the game 0.3 to 4 s and loading the world meets them one
+after another (a freeze of minutes). The rest is made
 beside the game by `LARP_PIPELINE_BACKGROUND_THREADS` workers (default 2). Translated shaders
 (`cache/shaders/`) and compiled pipelines (vkd3d-proton's blobs in `cache/pipelines/`) are written as
-they are made, so a start after a closed or crashed session goes on where it stopped. Keep
+they are made, so a start after a closed or crashed session goes on where it stopped. Until the
+background compile is done, objects whose pipeline is not made yet are drawn a moment late. Keep
 `LARP_CACHE_DIR` the same between runs. While held, the compile workers are one per logical
 processor by default; leave `LARP_PRELOAD_THREADS` unset to keep that. The overlay (`F9`) also shows VRAM near the card's budget on 16 GB cards; `--stream-budget <MB>`
 lowers the streamed-texture budget if texture streaming stutters.
