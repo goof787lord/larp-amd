@@ -240,8 +240,7 @@ impl Pending {
     /// whatever the list ([`hold_every_compute`]).
     fn first_lane(&self) -> bool {
         if self.computes() {
-            let dispatched = dispatched_list();
-            hold_every_compute() || dispatched.len() < DISPATCHED_LIST_MIN || dispatched.contains(&self.key)
+            compute_first(hold_every_compute(), dispatched_list(), &self.key)
         } else {
             drawn_before(&self.key)
         }
@@ -469,6 +468,14 @@ const DISPATCHED_LIST_MIN: usize = 200;
 /// dispatched list names ([`Pending::first_lane`]). Under Wine one made in
 /// play costs the title 0.3 to 4 s on its own thread, and a world's
 /// loading meets them one after another.
+/// Whether a `drawn` hold makes the compute pipeline `key` first
+/// ([`Pending::first_lane`]): every one with `every`
+/// (`LARP_PIPELINE_HOLD_COMPUTE=all`) or a dispatched list shorter than
+/// [`DISPATCHED_LIST_MIN`], else those the list names.
+fn compute_first(every: bool, dispatched: &HashSet<String>, key: &str) -> bool {
+    every || dispatched.len() < DISPATCHED_LIST_MIN || dispatched.contains(key)
+}
+
 fn hold_every_compute() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| parse_hold_every_compute(std::env::var("LARP_PIPELINE_HOLD_COMPUTE").ok().as_deref()))
@@ -489,7 +496,13 @@ fn drawn_hold_min() -> usize {
 }
 
 fn parse_drawn_hold_min(value: Option<&str>) -> usize {
-    value.and_then(|v| v.trim().parse::<usize>().ok()).unwrap_or(DRAWN_HOLD_MIN)
+    let Some(value) = value.map(str::trim).filter(|v| !v.is_empty()) else {
+        return DRAWN_HOLD_MIN;
+    };
+    value.parse::<usize>().unwrap_or_else(|_| {
+        tracing::warn!(value, default = DRAWN_HOLD_MIN, "pipelines: LARP_PIPELINE_HOLD_MIN is not a count; the default is taken");
+        DRAWN_HOLD_MIN
+    })
 }
 
 fn parse_hold_drawn(value: Option<&str>) -> bool {
@@ -2054,6 +2067,19 @@ mod tests {
         assert_eq!(parse_drawn_hold_min(Some("x")), DRAWN_HOLD_MIN);
         assert_eq!(parse_drawn_hold_min(Some(" 0 ")), 0);
         assert_eq!(parse_drawn_hold_min(Some("50")), 50);
+    }
+
+    #[test]
+    fn compute_first_by_the_list_and_its_length() {
+        let list = |n: usize| (0..n).map(|i| format!("k{i}")).collect::<HashSet<String>>();
+        // A list shorter than the minimum counts as none: every compute pipeline is first.
+        assert!(compute_first(false, &list(0), "other"));
+        assert!(compute_first(false, &list(DISPATCHED_LIST_MIN - 1), "other"));
+        // A full list names the first ones.
+        assert!(!compute_first(false, &list(DISPATCHED_LIST_MIN), "other"));
+        assert!(compute_first(false, &list(DISPATCHED_LIST_MIN), "k0"));
+        // `all` makes every one first whatever the list.
+        assert!(compute_first(true, &list(DISPATCHED_LIST_MIN), "other"));
     }
 
     #[test]
