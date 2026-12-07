@@ -24,6 +24,20 @@ cargo xwin build --release -p larp --target x86_64-pc-windows-msvc --locked
 Copy `target/x86_64-pc-windows-msvc/release/larp.exe` to `Larp/bin/` and
 `target/shader-replace/` to `Larp/bin/shader-replace/` (build.rs compiles the replacements there).
 
+## Launcher (graphical)
+
+`scripts/launcher-linux.sh` is the Linux counterpart of `launcher.cmd` / `configure.cmd` /
+`series-s.cmd` / `series-x.cmd`, with dialogs through zenity (or kdialog). It asks for the game folder and
+the `Larp` folder once, picks the console profile from the card's memory (12 GB or more: Series X, else
+Series S, as on Windows; or pick one), starts the game through `scripts/run-linux.sh` with the log in
+`Larp/logs/`, opens the logs folder and packs them for a bug report (`zip-logs`). Settings are kept in
+`~/.config/larp-amd/launcher.conf`.
+
+**Add to Steam:** *Games → Add a Non-Steam Game → Browse…* → `scripts/launcher-linux.sh`; in the game's
+*Properties* set *Launch Options* to `--start` (starts with the saved settings, no menu) and leave
+*Compatibility* off — the script runs Proton's wine itself. Disable *Steam Input* there if a PlayStation pad
+shows up twice.
+
 ## Run
 
 ```bash

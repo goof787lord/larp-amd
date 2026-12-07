@@ -10,7 +10,7 @@
 #   WINEPREFIX     prefix with vkd3d-proton installed (default: ~/.local/share/larp/pfx)
 # See docs/linux.md.
 set -eu
-: "${LARP_GAME_DIR:?set LARP_GAME_DIR to the unpacked game folder}"
+[ "${1:-}" = zip-logs ] || : "${LARP_GAME_DIR:?set LARP_GAME_DIR to the unpacked game folder}"
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 LARP_HOME=${LARP_HOME:-$HERE/../Larp}
 PROTON="$HOME/.local/share/Steam/steamapps/common/Proton - Experimental"
@@ -31,6 +31,10 @@ if [ -z "${LARP_PROTON_VERSION:-}" ] && [ -f "$PROTON_VERSION_FILE" ]; then
 fi
 # vkd3d-proton must be the native d3d12/dxgi; Wine's own vkd3d lacks what the layer needs.
 export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:+$WINEDLLOVERRIDES;}mscoree,mshtml=;d3d12,d3d12core,dxgi=n,b;d3dcompiler_47=n,b"
+# `run-linux.sh zip-logs`: pack the logs for a bug report (no game folder needed).
+if [ "${1:-}" = zip-logs ]; then
+  cd "$LARP_HOME/bin" && exec "$WINE" larp.exe zip-logs
+fi
 [ -f "$LARP_GAME_DIR/game_scarlett_master.exe" ] || { echo "no game_scarlett_master.exe in $LARP_GAME_DIR" >&2; exit 1; }
 [ -f "$LARP_HOME/bin/larp.exe" ] || { echo "no larp.exe in $LARP_HOME/bin (see docs/linux.md)" >&2; exit 1; }
 mkdir -p "$LARP_HOME/data" "$LARP_HOME/cache" "$WINEPREFIX"
