@@ -19,6 +19,12 @@ if [ -z "${WINE:-}" ]; then
 fi
 export WINEPREFIX=${WINEPREFIX:-$HOME/.local/share/larp/pfx}
 export WINEDEBUG=${WINEDEBUG:--all}
+# Proton's release for the log (its wine reports only "wine-<n>"); read by larp where it names the host.
+PROTON_VERSION_FILE="$(dirname "$(dirname "$(dirname "$WINE")")")/version"
+if [ -z "${LARP_PROTON_VERSION:-}" ] && [ -f "$PROTON_VERSION_FILE" ]; then
+  LARP_PROTON_VERSION="$(awk '{print $2}' "$PROTON_VERSION_FILE")"
+  export LARP_PROTON_VERSION
+fi
 # vkd3d-proton must be the native d3d12/dxgi; Wine's own vkd3d lacks what the layer needs.
 export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:+$WINEDLLOVERRIDES;}mscoree,mshtml=;d3d12,d3d12core,dxgi=n,b;d3dcompiler_47=n,b"
 [ -f "$LARP_GAME_DIR/game_scarlett_master.exe" ] || { echo "no game_scarlett_master.exe in $LARP_GAME_DIR" >&2; exit 1; }
