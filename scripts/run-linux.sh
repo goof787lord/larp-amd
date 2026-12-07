@@ -19,6 +19,10 @@ if [ -z "${WINE:-}" ]; then
 fi
 export WINEPREFIX=${WINEPREFIX:-$HOME/.local/share/larp/pfx}
 export WINEDEBUG=${WINEDEBUG:--all}
+# The drivers' own shader caches: this game's pipelines need far more than their default limits.
+export __GL_SHADER_DISK_CACHE_SIZE=${__GL_SHADER_DISK_CACHE_SIZE:-21474836480}
+export __GL_SHADER_DISK_CACHE_SKIP_CLEANUP=${__GL_SHADER_DISK_CACHE_SKIP_CLEANUP:-1}
+export MESA_SHADER_CACHE_MAX_SIZE=${MESA_SHADER_CACHE_MAX_SIZE:-20G}
 # Proton's release for the log (its wine reports only "wine-<n>"); read by larp where it names the host.
 PROTON_VERSION_FILE="$(dirname "$(dirname "$(dirname "$WINE")")")/version"
 if [ -z "${LARP_PROTON_VERSION:-}" ] && [ -f "$PROTON_VERSION_FILE" ]; then

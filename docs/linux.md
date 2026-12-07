@@ -71,6 +71,28 @@ background compile is done, objects whose pipeline is not made yet are drawn a m
 processor by default; leave `LARP_PRELOAD_THREADS` unset to keep that. The overlay (`F9`) also shows VRAM near the card's budget on 16 GB cards; `--stream-budget <MB>`
 lowers the streamed-texture budget if texture streaming stutters.
 
+## Caches
+
+Three caches make a start after the first one short; keep all of them between runs.
+
+| Cache | Where | Keyed on | Size here (one game, two larp versions) |
+|---|---|---|---|
+| larp's translated shaders | `Larp/cache/shaders/` | the shader translator's sources | 3.2 GB |
+| vkd3d-proton's pipeline blobs | `Larp/cache/pipelines/blobs-<id>/` | vkd3d-proton's build, its shader interface and the driver's cache UUID | 19 GB |
+| the driver's own shader cache | NVIDIA: `~/.cache/nvidia/GLCache`; Mesa: `~/.cache/mesa_shader_cache_db` | the driver | 13 GB (NVIDIA) |
+
+- The larp caches live in `LARP_HOME/cache` on the Linux side, not in the Wine prefix, so a new prefix or
+  Proton version keeps them. `scripts/run-linux.sh` passes the folder as `LARP_CACHE_DIR`.
+- A larp update that changes the shader translator translates every shader again (the log says
+  `shader cache: keyed by the translator's sources`): the first start after it compiles everything once.
+  A Proton or driver update starts a new `blobs-<id>` folder; the old one can then be deleted.
+- Blobs of pipelines an older translation made stay in the folder; after a translator update it grows by the
+  new set. Deleting `blobs-<id>` costs one full compilation and frees the space.
+- The NVIDIA driver's default cache limit is far below what this game needs, and it is shared by every
+  game. `scripts/run-linux.sh` sets `__GL_SHADER_DISK_CACHE_SIZE=21474836480` (20 GiB) and
+  `__GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1` unless they are set already; for Mesa it sets
+  `MESA_SHADER_CACHE_MAX_SIZE=20G`. Set them yourself to use other sizes.
+
 ## Steady frame rate
 
 Without DLSS or FSR the title upscales itself from 2/3 of the output, so a 4K output on a 16 GB card
