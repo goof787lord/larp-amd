@@ -118,6 +118,30 @@ Measured on an RTX 5070 Ti, 4K output, DLSS performance (1920x1088 rendered), 2x
 rendered and 49 shown pictures a second. Frame generation smooths what is shown; input still
 follows the rendered rate.
 
+## Controllers
+
+Not yet tested with a PlayStation pad on Linux; reports welcome.
+
+- **DualSense / DualShock 4 natively** (`docs/controls-and-input.md`): larp opens the pad's HID device, which
+  under Wine is the host's `/dev/hidraw*`. That needs read/write access for your user. Steam installs
+  `/usr/lib/udev/rules.d/60-steam-input.rules`, which grants it (`TAG+="uaccess"`) for Sony's pads; without
+  Steam, add the same lines, for example in `/etc/udev/rules.d/70-larp-playstation.rules`:
+
+  ```
+  KERNEL=="hidraw*", ATTRS{idVendor}=="054c", ATTRS{idProduct}=="0ce6", MODE="0660", TAG+="uaccess"
+  KERNEL=="hidraw*", ATTRS{idVendor}=="054c", ATTRS{idProduct}=="0df2", MODE="0660", TAG+="uaccess"
+  KERNEL=="hidraw*", ATTRS{idVendor}=="054c", ATTRS{idProduct}=="09cc", MODE="0660", TAG+="uaccess"
+  KERNEL=="hidraw*", ATTRS{idVendor}=="054c", ATTRS{idProduct}=="05c4", MODE="0660", TAG+="uaccess"
+  ```
+
+  (DualSense, DualSense Edge, DualShock 4 v2 and v1), then `sudo udevadm control --reload && sudo udevadm
+  trigger` and reconnect the pad. Over Bluetooth the same rules apply (`KERNELS=="*054C:0CE6*"` matches there
+  if `ATTRS` does not).
+- **Steam Input**: started as a non-Steam game, Steam may wrap the pad in a virtual Xbox pad as well, and the
+  game then sees two pads (double input). In Steam: the game's *Properties → Controller → Disable Steam Input*.
+- **Other pads** reach the game through XInput (Wine's own mapping). `SDL3.dll` in `Larp/bin` (or the folder in
+  `LARP_SDL_PATH`) adds SDL's gamepad database; the log says `SDL3.dll not loaded` without it.
+
 ## Saves
 
 Same layout as Windows: `Larp/data/7952987A/saves` and `.../storage`. Saves are compatible with
