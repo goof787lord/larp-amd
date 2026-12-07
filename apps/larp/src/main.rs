@@ -233,6 +233,12 @@ fn main() -> Result<()> {
         Command::ZipLogs => ziplogs::run(),
         #[cfg(windows)]
         Command::NvProfile { mb, remove, exes } => {
+            // The profile lives in NVIDIA's Windows driver; under Wine/Proton
+            // there is none to change (dxvk-nvapi stands in for NvAPI).
+            if larp_core::host_os::wine().is_some() {
+                println!("{}", larp_core::i18n::text("nvprofile.wine"));
+                return Ok(());
+            }
             let own = std::env::current_exe()
                 .ok()
                 .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()));

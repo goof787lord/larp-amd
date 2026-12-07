@@ -43,6 +43,7 @@
     "menu.when.now": "now",
     "menu.when.reset": "now, resets",
     "menu.when.start": "next start",
+    "nvprofile.wine": "nv-profile: under Wine/Proton there is no NVIDIA driver profile to change: D3D12 runs on vkd3d-proton and the Linux Vulkan driver, and NvAPI is dxvk-nvapi. Nothing was changed.",
     "overlay.compiling_pipelines": "Compiling pipelines",
     "perf.01pct_low": "0.1% low",
     "perf.1pct_low": "1% low",

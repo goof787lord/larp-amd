@@ -11,6 +11,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `LARP_PROTON_VERSION` names Proton's release, which its wine does not report. Windows shows `Windows`
   and no panel row.
 
+### Changed
+- Under Wine/Proton the startup advisor no longer warns about the NVIDIA shader heap and no longer
+  tells to run `nv-profile` from an Administrator PowerShell: that profile is a setting of NVIDIA's Windows
+  driver (D3D12 is vkd3d-proton on the Linux Vulkan driver there). `nv-profile` says so and changes nothing.
+  `LARP_ADVISOR_WINE=1` brings the check back.
+
 ### Fixed
 - `zip-logs` under Wine also hides the host user's name in Linux paths (`/home/<user>`, `Z:\home\<user>`,
   a Wine drive letter mapped to `/home`).

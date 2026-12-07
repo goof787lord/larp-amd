@@ -5,7 +5,8 @@
 //!    which can cause `0x887A0005` Device Lost crashes.
 //! 2. Whether desktop RAM is running below its SMBIOS rated speed (XMP/EXPO off).
 //!
-//! Set `LARP_NO_ADVISOR=1` to silence.
+//! Set `LARP_NO_ADVISOR=1` to silence. Under Wine/Proton the shader-heap check
+//! is left out (`LARP_ADVISOR_WINE=1` runs it anyway).
 
 #[cfg(windows)]
 pub fn check() {
@@ -13,15 +14,23 @@ pub fn check() {
         return;
     }
 
-    // 1. NVIDIA shader heap check
-    let own = std::env::current_exe()
-        .ok()
-        .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
-        .unwrap_or_else(|| "larp.exe".to_owned());
-    if let Some(heap_mb) = crate::nvprofile::query_heap_mb(&own) {
-        if heap_mb.is_none_or(|mb| mb < 1024) {
-            eprintln!("{}", larp_core::i18n::text("advisor.nv_heap_warn"));
-            eprintln!("{}", larp_core::i18n::text("advisor.nv_heap_fix"));
+    // 1. NVIDIA shader heap check. Under Wine/Proton the heap is a setting
+    // of NVIDIA's Windows driver profile that does not exist there (D3D12 is
+    // vkd3d-proton on the Linux Vulkan driver, NvAPI is dxvk-nvapi, which
+    // reports no profile), so the warning and its Windows fix are left out;
+    // `LARP_ADVISOR_WINE=1` runs the check anyway.
+    let wine = larp_core::host_os::wine().is_some()
+        && !std::env::var("LARP_ADVISOR_WINE").is_ok_and(|v| v.trim() == "1");
+    if !wine {
+        let own = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+            .unwrap_or_else(|| "larp.exe".to_owned());
+        if let Some(heap_mb) = crate::nvprofile::query_heap_mb(&own) {
+            if heap_mb.is_none_or(|mb| mb < 1024) {
+                eprintln!("{}", larp_core::i18n::text("advisor.nv_heap_warn"));
+                eprintln!("{}", larp_core::i18n::text("advisor.nv_heap_fix"));
+            }
         }
     }
 

@@ -43,6 +43,7 @@
     "menu.when.now": "立即生效",
     "menu.when.reset": "立即生效(重置)",
     "menu.when.start": "下次启动",
+    "nvprofile.wine": "nv-profile: under Wine/Proton there is no NVIDIA driver profile to change: D3D12 runs on vkd3d-proton and the Linux Vulkan driver, and NvAPI is dxvk-nvapi. Nothing was changed.",
     "overlay.compiling_pipelines": "正在编译管线",
     "perf.01pct_low": "0.1% 低帧",
     "perf.1pct_low": "1% 低帧",
