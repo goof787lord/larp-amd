@@ -9,8 +9,8 @@
 //! data folder's title folders and answered here with `200` and `{}`; no
 //! socket is opened. With it `XUserGetTokenAndSignatureAsync` hands out a
 //! local token instead of "offline" ([`larp_hle::modules::xuser`]), so the
-//! title's Xbox Live code runs at all. It is a probe: what the title sends
-//! (achievements by id, or events and stats) decides what can be built on it.
+//! title's Xbox Live code runs at all. Requests to the achievements service
+//! go on to `larp_hle::achievements` (`LARP_ACHIEVEMENTS=1`).
 
 use std::ffi::{CStr, c_char, c_void};
 use std::io::Write;
@@ -186,6 +186,9 @@ unsafe extern "system" fn perform(call: *mut c_void, block: *mut c_void, _contex
             let (method, url) = (text(method), text(url));
             tracing::info!(method, url, body_bytes = size, "xbl local: call answered locally");
             let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
+            if url.contains("achievements.xboxlive.com") {
+                larp_hle::achievements::record(&body);
+            }
             log_line(&format!("{stamp} {method} {url}\n  headers: {}\n  body: {body}", names.join(" | ")));
             // SAFETY: as above; the body is copied by the DLL.
             unsafe {

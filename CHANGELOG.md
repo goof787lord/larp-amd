@@ -3,6 +3,13 @@
 Changes of this fork (`iceboerg00/larp-amd`) on top of [gamingwithhomie/larp](https://github.com/gamingwithhomie/larp).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+- Local achievements (`LARP_ACHIEVEMENTS=1` with `LARP_XBL_LOCAL=1`, off by default): the title's progress updates are kept in
+  `achievements.json`, an unlock shows a pop-up with a system sound, and the `F10` menu has an Achievements page; names from
+  an optional `achievements-names.ini`.
+
 ## [2026.12.06-amd-4.3-test1] – 2026-12-06 (pre-release)
 
 Test build for AMD Radeon RX 6000 (RDNA 2), on top of 2026.12.05-amd-4.2. Shader recompile: yes.

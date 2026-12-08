@@ -130,6 +130,7 @@ pub fn run(
     // The settings file first: mouse and keyboard is a setting of the title's (`darner_mouse`,
     // the launcher's Controls tab and F10), and `auto` asks whether it is on.
     larp_hle::settings::load(larp_hle::runtime::title().settings_file());
+    larp_hle::achievements::load(larp_hle::runtime::title().settings_file());
     {
         let prompts_env = std::env::var("LARP_PROMPTS").ok();
         let env_lc = prompts_env.as_deref().map(|s| s.trim().to_ascii_lowercase());

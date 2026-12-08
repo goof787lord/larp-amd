@@ -94,9 +94,11 @@ enum Place {
     Middle = 0,
     Corner = 1,
     Top = 2,
+    /// The bottom right corner (achievement pop-ups, [`show_toast`]).
+    Toast = 3,
 }
 
-const PLACES: [Place; 3] = [Place::Middle, Place::Corner, Place::Top];
+const PLACES: [Place; 4] = [Place::Middle, Place::Corner, Place::Top, Place::Toast];
 
 /// A place's panel: whether it shows, and the panel with its number (one
 /// more at each show, over all places).
@@ -105,7 +107,7 @@ struct Slot {
     panel: Mutex<Option<(u64, Panel)>>,
 }
 
-static SLOTS: [Slot; 3] = [const { Slot { shown: AtomicBool::new(false), panel: Mutex::new(None) } }; 3];
+static SLOTS: [Slot; 4] = [const { Slot { shown: AtomicBool::new(false), panel: Mutex::new(None) } }; 4];
 /// Whether any panel shows: the one thing the present reads while none does.
 static SHOWN: AtomicBool = AtomicBool::new(false);
 /// Held while a place's flag and [`SHOWN`] change together, so that one
@@ -159,6 +161,17 @@ pub(crate) fn show_at_top(panel: Panel) {
 /// Shows no panel at the top from the next present on.
 pub(crate) fn hide_top() {
     take_away(Place::Top);
+}
+
+/// Shows `panel` in the bottom right corner from the next present on, in
+/// place of the one shown there.
+pub fn show_toast(panel: Panel) {
+    put(Place::Toast, panel);
+}
+
+/// Shows no panel in the bottom right corner from the next present on.
+pub fn hide_toast() {
+    take_away(Place::Toast);
 }
 
 /// Whether a panel is to be drawn.
@@ -573,7 +586,7 @@ mod copy {
         ((dpi as f32 / 96.0 * AT_96_DPI * stretch * 8.0).round() / 8.0).clamp(0.5, 4.0)
     }
 
-    static DRAWN: [Mutex<Option<Drawn>>; 3] = [const { Mutex::new(None) }; 3];
+    static DRAWN: [Mutex<Option<Drawn>>; 4] = [const { Mutex::new(None) }; 4];
 
     #[derive(Clone)]
     struct PanelCopy {
@@ -679,7 +692,7 @@ mod copy {
                 let s = scale(panel, width, height);
                 (s > 0).then(|| Look::menu(s))
             }
-            Place::Corner | Place::Top => {
+            Place::Corner | Place::Top | Place::Toast => {
                 let look = Look::corner(corner_scale(height));
                 let (w, h) = size(panel, &look);
                 (look.px(w + 2 * CORNER_INSET) <= width && look.px(h + 2 * CORNER_INSET) <= height).then_some(look)
@@ -716,6 +729,7 @@ mod copy {
             Place::Middle => [(width - f.Width) / 2, (height - f.Height) / 2],
             Place::Corner => [inset, inset],
             Place::Top => [(width - f.Width) / 2, inset],
+            Place::Toast => [width - f.Width - inset, height - f.Height - inset],
         };
         Some(PanelCopy { buffer: buffer.clone(), footprint: *footprint, offset })
     }

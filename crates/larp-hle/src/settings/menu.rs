@@ -46,8 +46,8 @@ pub(super) struct Menu {
     open: bool,
     page: usize,
     /// Per page: the option the cursor is on and the first one shown.
-    cursor: [usize; 2],
-    top: [usize; 2],
+    cursor: [usize; 3],
+    top: [usize; 3],
     /// While a value is being chosen: its index in the option's picks
     /// (0 the default).
     edit: Option<usize>,
@@ -62,6 +62,13 @@ pub(super) struct Menu {
 }
 
 const PAGES: [Page; 2] = [Page::Picture, Page::Untested];
+/// The page after the options' (with `LARP_ACHIEVEMENTS`): the achievements.
+const ACHIEVEMENTS: usize = PAGES.len();
+
+/// How many pages there are.
+fn page_count() -> usize {
+    PAGES.len() + usize::from(crate::achievements::enabled())
+}
 
 /// The options of page `page`, by index into the state's.
 fn on_page(s: &State, page: usize) -> Vec<usize> {
@@ -154,6 +161,10 @@ fn close(s: &mut State) {
 
 fn act_on(s: &mut State, act: u32) {
     let page = s.menu.page;
+    if page == ACHIEVEMENTS {
+        act_on_achievements(s, act);
+        return;
+    }
     let list = on_page(s, page);
     let at = s.menu.cursor[page].min(list.len().saturating_sub(1));
     let Some(&o) = list.get(at) else { return };
@@ -177,9 +188,9 @@ fn act_on(s: &mut State, act: u32) {
     } else if act & DOWN != 0 {
         s.menu.cursor[page] = (at + 1) % list.len();
     } else if act & (LEFT | PREV_PAGE) != 0 {
-        s.menu.page = (page + PAGES.len() - 1) % PAGES.len();
+        s.menu.page = (page + page_count() - 1) % page_count();
     } else if act & (RIGHT | NEXT_PAGE) != 0 {
-        s.menu.page = (page + 1) % PAGES.len();
+        s.menu.page = (page + 1) % page_count();
     } else if act & CONFIRM != 0 {
         match s.opts[o].def.env.filter(|_| s.opts[o].env.is_some()) {
             Some(var) => {
@@ -199,6 +210,23 @@ fn act_on(s: &mut State, act: u32) {
         *top = at;
     } else if at >= *top + VISIBLE {
         *top = at + 1 - VISIBLE;
+    }
+}
+
+/// The achievements page: the list scrolls, the pages and close as usual.
+fn act_on_achievements(s: &mut State, act: u32) {
+    let len = crate::achievements::overview().len();
+    let top = &mut s.menu.top[ACHIEVEMENTS];
+    if act & UP != 0 {
+        *top = top.saturating_sub(1);
+    } else if act & DOWN != 0 {
+        *top = (*top + 1).min(len.saturating_sub(VISIBLE));
+    } else if act & (LEFT | PREV_PAGE) != 0 {
+        s.menu.page = (ACHIEVEMENTS + page_count() - 1) % page_count();
+    } else if act & (RIGHT | NEXT_PAGE) != 0 {
+        s.menu.page = (ACHIEVEMENTS + 1) % page_count();
+    } else if act & BACK != 0 {
+        close(s);
     }
 }
 
@@ -334,18 +362,16 @@ fn setting_about(def: &larp_game::settings::Setting) -> &str {
     larp_core::i18n::lookup(&key).unwrap_or(def.about)
 }
 
-/// The panel for the menu as it stands, shown from the next present.
-fn show(s: &State) {
-    let page = s.menu.page;
-    let list = on_page(s, page);
-    let at = s.menu.cursor[page].min(list.len().saturating_sub(1));
-    let top = s.menu.top[page];
-    let mut rows = Vec::new();
+/// The title row: the menu's name and a tab for each page.
+fn title_row(page: usize) -> Row {
     let mut title = vec![span(1, larp_core::i18n::text("menu.title"), Tone::Heading)];
-    let page_names = [
+    let mut page_names = vec![
         larp_core::i18n::text("menu.page.picture"),
         larp_core::i18n::text("menu.page.untested"),
     ];
+    if page_count() > ACHIEVEMENTS {
+        page_names.push(larp_core::i18n::text("menu.page.achievements"));
+    }
     let tabs_width: u16 = page_names
         .iter()
         .map(|name| larp_core::i18n::display_width(name) as u16 + 4)
@@ -362,7 +388,85 @@ fn show(s: &State) {
         title.push(span(column, text, tone));
         column += width;
     }
-    rows.push(row(Band::Title, title));
+    row(Band::Title, title)
+}
+
+/// The achievements page: what the store holds, latest unlock first.
+fn show_achievements(s: &State) {
+    let list = crate::achievements::overview();
+    let top = s.menu.top[ACHIEVEMENTS].min(list.len().saturating_sub(VISIBLE));
+    let mut rows = vec![title_row(ACHIEVEMENTS)];
+    rows.push(row(
+        Band::Plain,
+        vec![
+            span(
+                1,
+                larp_core::i18n::text("menu.achievements.about"),
+                Tone::Dim,
+            ),
+            span(
+                WHEN_AT + 6,
+                format!("{}/{}", (top + 1).min(list.len()), list.len()),
+                Tone::Dim,
+            ),
+        ],
+    ));
+    rows.push(rule());
+    for slot in 0..VISIBLE {
+        let Some(line) = list.get(top + slot) else {
+            let none = slot == 0 && list.is_empty();
+            let text = if none {
+                larp_core::i18n::text("menu.achievements.none")
+            } else {
+                ""
+            };
+            rows.push(row(Band::Plain, vec![span(LABEL_AT, text, Tone::Dim)]));
+            continue;
+        };
+        let done = line.percent >= 100;
+        rows.push(row(
+            Band::Plain,
+            vec![
+                span(
+                    LABEL_AT,
+                    line.name.clone(),
+                    if done { Tone::Heading } else { Tone::Text },
+                ),
+                span(
+                    VALUE_AT + 12,
+                    format!("{}%", line.percent),
+                    if done { Tone::Now } else { Tone::Value },
+                ),
+                span(WHEN_AT, line.date.clone().unwrap_or_default(), Tone::Dim),
+            ],
+        ));
+    }
+    rows.push(rule());
+    rows.push(row(
+        Band::Plain,
+        vec![span(
+            1,
+            larp_core::i18n::text("menu.hints.achievements"),
+            Tone::Dim,
+        )],
+    ));
+    overlay::show(Panel {
+        columns: COLUMNS,
+        rows,
+    });
+}
+
+/// The panel for the menu as it stands, shown from the next present.
+fn show(s: &State) {
+    let page = s.menu.page;
+    if page == ACHIEVEMENTS {
+        return show_achievements(s);
+    }
+    let list = on_page(s, page);
+    let at = s.menu.cursor[page].min(list.len().saturating_sub(1));
+    let top = s.menu.top[page];
+    let mut rows = Vec::new();
+    rows.push(title_row(page));
     let about_page = match PAGES[page] {
         Page::Picture => larp_core::i18n::text("menu.page_about.picture"),
         Page::Untested => larp_core::i18n::text("menu.page_about.untested"),
