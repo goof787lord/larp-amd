@@ -10,8 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   unchanged unless the variable is set):
   - Pipeline workers get a 64 MiB stack: vkd3d-proton's DXIL to SPIR-V translation can recurse past 2 MiB
     (`LARP_WORKER_STACK_MB`, `0` = default).
-  - No reserved (tiled) buffers, working around an NVIDIA GPU VA mapping failure under Proton + vkd3d-proton
-    (`LARP_WINE_NO_SPARSE=0` keeps them).
+  - On NVIDIA: no reserved (tiled) buffers, working around an NVIDIA GPU VA mapping failure under Proton +
+    vkd3d-proton (`LARP_WINE_NO_SPARSE=0` keeps them; not on AMD, where whole buffers caused ghosting).
   - A guarded block written again within 20 ms stays unguarded for 20 ms: fewer write faults and protection
     changes, which are expensive under Wine (`LARP_GUARD_HOT`, `0` = off).
 

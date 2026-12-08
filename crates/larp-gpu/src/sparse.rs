@@ -197,6 +197,21 @@ static REFUSED: [AtomicU64; CLASSES] = [const { AtomicU64::new(0) }; CLASSES];
 static MAPS: [AtomicU64; CLASSES] = [const { AtomicU64::new(0) }; CLASSES];
 static UNMAPS: [AtomicU64; CLASSES] = [const { AtomicU64::new(0) }; CLASSES];
 
+/// NVIDIA's PCI vendor id.
+const NVIDIA: u32 = 0x10de;
+
+/// The PCI vendor id of the adapter `device` was made on, if DXGI can say.
+fn device_vendor(device: &ID3D12Device) -> Option<u32> {
+    use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIAdapter1, IDXGIFactory4};
+    // SAFETY: plain queries on live objects.
+    unsafe {
+        let luid = device.GetAdapterLuid();
+        let factory: IDXGIFactory4 = CreateDXGIFactory1().ok()?;
+        let adapter: IDXGIAdapter1 = factory.EnumAdapterByLuid(luid).ok()?;
+        adapter.GetDesc1().ok().map(|d| d.VendorId)
+    }
+}
+
 /// The device's tiled resources tier (0 where it is not known).
 fn tier(device: &ID3D12Device) -> i32 {
     let known = TIER.load(Ordering::Relaxed);
@@ -219,9 +234,12 @@ fn tier(device: &ID3D12Device) -> i32 {
     // mapping node` and `gpu_vaspace.c:1846/4155` asserts: the GPU virtual address space
     // map/unmap paths that vkd3d's sparse binding (UpdateTileMappings -> vkQueueBindSparse)
     // drives at every chunk map/unmap. Whole buffers take no such path.
+    // Default on only for NVIDIA under Wine: on AMD under Wine whole buffers left the
+    // upscaler's history behind moving characters (a translucent double image, gone with
+    // `LARP_WINE_NO_SPARSE=0`; pull request 567), and the mapping failure is NVIDIA's.
     let no_sparse = match std::env::var("LARP_WINE_NO_SPARSE") {
         Ok(v) => v != "0",
-        Err(_) => crate::host::on_wine(),
+        Err(_) => crate::host::on_wine() && device_vendor(device) == Some(NVIDIA),
     };
     if tier >= D3D12_TILED_RESOURCES_TIER_1.0 && no_sparse {
         tracing::warn!(
