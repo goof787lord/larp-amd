@@ -277,7 +277,7 @@ extern "system" fn token_result(
     block: *mut AsyncBlock,
     size: usize,
     buffer: *mut c_void,
-    _data: *mut *const c_void,
+    data: *mut *const c_void,
     used: *mut usize,
 ) -> HRESULT {
     let hr = xasync::XAsyncGetResult(block, (&raw const TOKEN).cast(), size, buffer, used);
@@ -290,6 +290,10 @@ extern "system" fn token_result(
             let signature = token.add(LOCAL_TOKEN.len());
             base.add(16).cast::<*const u8>().write_unaligned(token);
             base.add(24).cast::<*const u8>().write_unaligned(signature);
+            // The caller reads the result through this pointer (`XUserGetTokenAndSignatureResult`'s `ptrToBuffer`).
+            if !data.is_null() {
+                data.write(buffer.cast_const());
+            }
         }
     }
     hr
