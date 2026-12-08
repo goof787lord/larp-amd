@@ -50,11 +50,36 @@ static ORIGINAL_INIT: OnceLock<usize> = OnceLock::new();
 static HC: OnceLock<Option<Hc>> = OnceLock::new();
 static LOG: OnceLock<Option<Mutex<std::fs::File>>> = OnceLock::new();
 
+/// The DLL's exports, found through larp's loader (the title's DLLs are not
+/// in the Windows loader's list, so `GetModuleHandle` does not see them).
+static EXPORTS: OnceLock<Vec<(&'static str, usize)>> = OnceLock::new();
+
 /// With `LARP_XBL_LOCAL=1`: detours the title's `HCInitialize` import.
-pub fn install(image: &larp_loader::LoadedImage) -> Result<()> {
+/// Without libHttpClient's transport hook nothing is changed (not even the
+/// token), so nothing can go out with a local token.
+pub fn install(image: &larp_loader::LoadedImage, dlls: &[(String, larp_loader::LoadedImage)]) -> Result<()> {
     if !on() {
         return Ok(());
     }
+    const NAMES: [&str; 7] = [
+        "HCSetHttpCallPerformFunction",
+        "HCHttpCallRequestGetUrl",
+        "HCHttpCallRequestGetRequestBodyBytes",
+        "HCHttpCallRequestGetNumHeaders",
+        "HCHttpCallRequestGetHeaderAtIndex",
+        "HCHttpCallResponseSetStatusCode",
+        "HCHttpCallResponseSetResponseBodyBytes",
+    ];
+    let Some((_, dll)) = dlls.iter().find(|(name, _)| name.eq_ignore_ascii_case(DLL)) else {
+        tracing::warn!("xbl local: libHttpClient.GDK.dll is not loaded; left as it is");
+        return Ok(());
+    };
+    let found: Vec<(&'static str, usize)> = NAMES.iter().filter_map(|n| dll.export(n).map(|a| (*n, a))).collect();
+    if found.len() != NAMES.len() {
+        tracing::warn!(found = found.len(), "xbl local: libHttpClient.GDK.dll lacks exports this needs; left as it is");
+        return Ok(());
+    }
+    let _ = EXPORTS.set(found);
     match image.hook_import(DLL, "HCInitialize", hc_initialize as *const () as usize)? {
         Some(original) if original != 0 => {
             let _ = ORIGINAL_INIT.set(original);
@@ -67,27 +92,19 @@ pub fn install(image: &larp_loader::LoadedImage) -> Result<()> {
 
 fn hc() -> Option<&'static Hc> {
     HC.get_or_init(|| {
-        use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
-        // SAFETY: plain lookups in a loaded module; the types are the DLL's
-        // documented signatures (libHttpClient's httpClient.h / httpProvider.h).
+        let exports = EXPORTS.get()?;
+        let at = |name: &str| exports.iter().find(|(n, _)| *n == name).map(|(_, a)| *a);
+        // SAFETY: the DLL's exports, typed as its documented signatures
+        // (libHttpClient's httpClient.h / httpProvider.h).
         unsafe {
-            let module = GetModuleHandleA(c"libHttpClient.GDK.dll".as_ptr().cast());
-            if module.is_null() {
-                return None;
-            }
-            macro_rules! get {
-                ($name:literal) => {
-                    std::mem::transmute(GetProcAddress(module, concat!($name, "\0").as_ptr())?)
-                };
-            }
             Some(Hc {
-                set_perform: get!("HCSetHttpCallPerformFunction"),
-                get_url: get!("HCHttpCallRequestGetUrl"),
-                get_body: get!("HCHttpCallRequestGetRequestBodyBytes"),
-                num_headers: get!("HCHttpCallRequestGetNumHeaders"),
-                header_at: get!("HCHttpCallRequestGetHeaderAtIndex"),
-                set_status: get!("HCHttpCallResponseSetStatusCode"),
-                set_body: get!("HCHttpCallResponseSetResponseBodyBytes"),
+                set_perform: std::mem::transmute::<usize, HcSetPerform>(at("HCSetHttpCallPerformFunction")?),
+                get_url: std::mem::transmute::<usize, GetUrl>(at("HCHttpCallRequestGetUrl")?),
+                get_body: std::mem::transmute::<usize, GetBody>(at("HCHttpCallRequestGetRequestBodyBytes")?),
+                num_headers: std::mem::transmute::<usize, GetNumHeaders>(at("HCHttpCallRequestGetNumHeaders")?),
+                header_at: std::mem::transmute::<usize, GetHeaderAt>(at("HCHttpCallRequestGetHeaderAtIndex")?),
+                set_status: std::mem::transmute::<usize, SetStatus>(at("HCHttpCallResponseSetStatusCode")?),
+                set_body: std::mem::transmute::<usize, SetBody>(at("HCHttpCallResponseSetResponseBodyBytes")?),
             })
         }
     })
@@ -99,9 +116,12 @@ unsafe extern "system" fn hc_initialize(args: *mut c_void) -> i32 {
         // SAFETY: the DLL's function; ours stays valid for the process.
         Some(hc) => {
             let hr = unsafe { (hc.set_perform)(perform, std::ptr::null_mut()) };
+            if hr >= 0 {
+                larp_hle::modules::xuser::use_local_token();
+            }
             tracing::info!(hr = format_args!("{hr:#x}"), "xbl local: libHttpClient's transport replaced (nothing leaves the PC)");
         }
-        None => tracing::warn!("xbl local: libHttpClient's functions not found; its calls go out as before"),
+        None => tracing::warn!("xbl local: libHttpClient's functions not found; left offline as before"),
     }
     let original = *ORIGINAL_INIT.get().expect("set before the title runs");
     // SAFETY: the import this replaced, called as the title would.

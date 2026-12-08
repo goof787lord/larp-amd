@@ -242,8 +242,16 @@ extern "system" fn token_async(
 /// `xbl_local`, which replaces libHttpClient's transport), so the token can
 /// be a local one: nothing it signs leaves the PC.
 fn local_xbl() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_XBL_LOCAL").is_ok_and(|v| v.trim() == "1"))
+    LOCAL_XBL.load(std::sync::atomic::Ordering::Acquire)
+}
+
+static LOCAL_XBL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Called once libHttpClient's transport is replaced (`LARP_XBL_LOCAL`): from
+/// then on the token is a local one. Never before, so a token cannot reach a
+/// transport that would send it.
+pub fn use_local_token() {
+    LOCAL_XBL.store(true, std::sync::atomic::Ordering::Release);
 }
 
 const LOCAL_TOKEN: &[u8] = b"XBL3.0 x=local;local\0";
