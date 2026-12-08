@@ -227,11 +227,39 @@ extern "system" fn token_async(
     _body: *const c_void,
     block: *mut AsyncBlock,
 ) -> HRESULT {
+    if local_xbl() {
+        tracing::debug!(url = text(url).unwrap_or_default(), "token and signature: local (LARP_XBL_LOCAL)");
+        return xasync::finished_with(block, (&raw const TOKEN).cast(), Ok(local_token()));
+    }
     tracing::debug!(
         url = text(url).unwrap_or_default(),
         "token and signature: offline"
     );
     xasync::finished(block, (&raw const TOKEN).cast(), FAILED_TO_GET_TOKEN)
+}
+
+/// `LARP_XBL_LOCAL=1`: Xbox Live is answered by the layer (`apps/larp`'s
+/// `xbl_local`, which replaces libHttpClient's transport), so the token can
+/// be a local one: nothing it signs leaves the PC.
+fn local_xbl() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("LARP_XBL_LOCAL").is_ok_and(|v| v.trim() == "1"))
+}
+
+const LOCAL_TOKEN: &[u8] = b"XBL3.0 x=local;local\0";
+const LOCAL_SIGNATURE: &[u8] = b"local\0";
+
+/// `XUserGetTokenAndSignatureData` (token size, signature size, token,
+/// signature) followed by the two strings; [`token_result`] points the two
+/// pointers into the caller's buffer.
+fn local_token() -> Vec<u8> {
+    let mut out = Vec::with_capacity(32 + LOCAL_TOKEN.len() + LOCAL_SIGNATURE.len());
+    out.extend_from_slice(&LOCAL_TOKEN.len().to_le_bytes());
+    out.extend_from_slice(&LOCAL_SIGNATURE.len().to_le_bytes());
+    out.extend_from_slice(&[0u8; 16]);
+    out.extend_from_slice(LOCAL_TOKEN);
+    out.extend_from_slice(LOCAL_SIGNATURE);
+    out
 }
 extern "system" fn token_size(_: This, block: *mut AsyncBlock, out: *mut usize) -> HRESULT {
     xasync::XAsyncGetResultSize(block, out)
@@ -244,7 +272,19 @@ extern "system" fn token_result(
     _data: *mut *const c_void,
     used: *mut usize,
 ) -> HRESULT {
-    xasync::XAsyncGetResult(block, (&raw const TOKEN).cast(), size, buffer, used)
+    let hr = xasync::XAsyncGetResult(block, (&raw const TOKEN).cast(), size, buffer, used);
+    if hr >= 0 && local_xbl() && !buffer.is_null() && size >= 32 + LOCAL_TOKEN.len() + LOCAL_SIGNATURE.len() {
+        // SAFETY: the buffer holds what `local_token` wrote; the pointers go
+        // to its own strings, valid as long as the caller's buffer.
+        unsafe {
+            let base = buffer.cast::<u8>();
+            let token = base.add(32);
+            let signature = token.add(LOCAL_TOKEN.len());
+            base.add(16).cast::<*const u8>().write_unaligned(token);
+            base.add(24).cast::<*const u8>().write_unaligned(signature);
+        }
+    }
+    hr
 }
 
 /// The user never changes and no device is ever associated, so these
