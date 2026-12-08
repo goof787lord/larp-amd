@@ -28,8 +28,10 @@ Copy `target/x86_64-pc-windows-msvc/release/larp.exe` to `Larp/bin/` and
 
 `scripts/launcher-linux.sh` is the Linux counterpart of `launcher.cmd` / `configure.cmd` /
 `series-s.cmd` / `series-x.cmd`, with dialogs through zenity (or kdialog). It asks for the game folder and
-the `Larp` folder once, picks the console profile from the card's memory (12 GB or more: Series X, else
-Series S, as on Windows; or pick one), starts the game through `scripts/run-linux.sh` with the log in
+the `Larp` folder once. Before each start (switchable off) it shows the **start options**, the ones the game
+reads only when it starts: console profile (recommended from the card's memory: 12 GB or more Series X, else
+Series S), output size (ultrawide included), display mode and compile threads. Everything else is in the
+`F10` menu in game. It then starts the game through `scripts/run-linux.sh` with the log in
 `Larp/logs/`, opens the logs folder and packs them for a bug report (`zip-logs`). Settings are kept in
 `~/.config/larp-amd/launcher.conf`.
 

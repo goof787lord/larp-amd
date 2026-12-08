@@ -12,13 +12,17 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 CONF_DIR=${XDG_CONFIG_HOME:-$HOME/.config}/larp-amd
 CONF=$CONF_DIR/launcher.conf
 GAME_DIR="" LARP_HOME="" CONSOLE=auto
+# Start options (the ones the game cannot change while it runs): output size, display mode,
+# compile threads, ask before each start.
+RESOLUTION=default DISPLAY_MODE=borderless THREADS=auto ASK_AT_START=yes
 # shellcheck disable=SC1090
 [ -f "$CONF" ] && . "$CONF"
 LARP_HOME=${LARP_HOME:-$(cd "$HERE/../.." 2>/dev/null && pwd)/Larp}
 
 save() {
   mkdir -p "$CONF_DIR"
-  printf 'GAME_DIR=%q\nLARP_HOME=%q\nCONSOLE=%q\n' "$GAME_DIR" "$LARP_HOME" "$CONSOLE" >"$CONF"
+  printf 'GAME_DIR=%q\nLARP_HOME=%q\nCONSOLE=%q\nRESOLUTION=%q\nDISPLAY_MODE=%q\nTHREADS=%q\nASK_AT_START=%q\n' \
+    "$GAME_DIR" "$LARP_HOME" "$CONSOLE" "$RESOLUTION" "$DISPLAY_MODE" "$THREADS" "$ASK_AT_START" >"$CONF"
 }
 
 # The card's memory in MiB: NVIDIA through nvidia-smi, AMD/Intel through the kernel's DRM files.
@@ -51,6 +55,33 @@ pick_dir() {
 
 configured() { [ -f "$GAME_DIR/game_scarlett_master.exe" ] && [ -f "$LARP_HOME/bin/larp.exe" ]; }
 
+# Values with the current one first (zenity's form combos start at the first value).
+first() { local cur=$1; shift; printf '%s' "$cur"; for v in "$@"; do [ "$v" = "$cur" ] || printf '|%s' "$v"; done; }
+
+# The options the game reads only at start. Returns 1 if cancelled.
+start_settings() {
+  local mb auto out
+  mb=$(vram_mb); auto=$(console_for "$mb")
+  if [ "$ui" = zenity ]; then
+    out=$(zenity --forms --title="larp — start options" --width=520 \
+      --text="These take effect when the game starts; everything else is in the F10 menu in game.\nCard memory: ${mb} MiB (recommended profile: $auto)." \
+      --add-combo="Console profile" --combo-values="$(first "$CONSOLE" auto series-x series-s)" \
+      --add-combo="Output size" --combo-values="$(first "$RESOLUTION" default 3840x2160 2560x1440 3440x1440 1920x1080 2560x1080 1280x720)" \
+      --add-combo="Display" --combo-values="$(first "$DISPLAY_MODE" borderless windowed fullscreen)" \
+      --add-combo="Compile threads" --combo-values="$(first "$THREADS" auto max high medium low)" \
+      --add-combo="Show this before each start" --combo-values="$(first "$ASK_AT_START" yes no)" \
+      --separator='|') || return 1
+    IFS='|' read -r CONSOLE RESOLUTION DISPLAY_MODE THREADS ASK_AT_START <<<"$out"
+  else
+    CONSOLE=$(kdialog --title larp --combobox "Console profile (recommended: $auto)" auto series-x series-s --default "$CONSOLE") || return 1
+    RESOLUTION=$(kdialog --title larp --combobox "Output size" default 3840x2160 2560x1440 3440x1440 1920x1080 2560x1080 1280x720 --default "$RESOLUTION") || return 1
+    DISPLAY_MODE=$(kdialog --title larp --combobox "Display" borderless windowed fullscreen --default "$DISPLAY_MODE") || return 1
+    THREADS=$(kdialog --title larp --combobox "Compile threads" auto max high medium low --default "$THREADS") || return 1
+    kdialog --title larp --yesno "Show these options before each start?" && ASK_AT_START=yes || ASK_AT_START=no
+  fi
+  save
+}
+
 start_game() {
   configured || { error "Set the game folder and the Larp folder first (Settings)."; return 1; }
   local console=$CONSOLE
@@ -58,6 +89,9 @@ start_game() {
   mkdir -p "$LARP_HOME/logs"
   local log
   log="$LARP_HOME/logs/run-$(date +%Y%m%d-%H%M%S).log"
+  [ "$RESOLUTION" = default ] || export LARP_RESOLUTION=$RESOLUTION
+  export LARP_DISPLAY_MODE=$DISPLAY_MODE
+  [ "$THREADS" = auto ] || export LARP_PRELOAD_THREADS=$THREADS
   LARP_GAME_DIR=$GAME_DIR LARP_HOME=$LARP_HOME "$HERE/run-linux.sh" --console "$console" "$@" >"$log" 2>&1
 }
 
@@ -67,18 +101,6 @@ settings() {
   [ -f "$GAME_DIR/game_scarlett_master.exe" ] || error "No game_scarlett_master.exe in $GAME_DIR."
   d=$(pick_dir "Larp folder (with bin/larp.exe)" "$LARP_HOME") && LARP_HOME=$d
   [ -f "$LARP_HOME/bin/larp.exe" ] || error "No bin/larp.exe in $LARP_HOME."
-  local mb auto pick
-  mb=$(vram_mb); auto=$(console_for "$mb")
-  if [ "$ui" = zenity ]; then
-    pick=$(zenity --list --radiolist --title=larp --text="Console profile (card: ${mb} MiB)" --width=480 --height=260 \
-      --column="" --column=Profile --column=What \
-      TRUE auto "Recommended for this card: $auto" FALSE series-x "Full picture (12 GB or more)" \
-      FALSE series-s "Lower detail, less memory (8–10 GB)" --print-column=2)
-  else
-    pick=$(kdialog --title larp --radiolist "Console profile (card: ${mb} MiB)" auto "Recommended: $auto" on \
-      series-x "Full picture (12 GB or more)" off series-s "Lower detail (8–10 GB)" off)
-  fi
-  [ -n "$pick" ] && CONSOLE=$pick
   save
 }
 
@@ -91,21 +113,27 @@ if [ "${1:-}" = --selftest ]; then
   echo "vram $(vram_mb) MiB -> $(console_for "$(vram_mb)"); ui=${ui:-none}; conf=$CONF"
   echo ok; exit 0
 fi
-if [ "${1:-}" = --start ]; then shift; start_game "$@"; exit; fi
+if [ "${1:-}" = --start ]; then
+  shift
+  # From Steam or a desktop entry: the start options first, unless switched off there.
+  if [ "$ASK_AT_START" = yes ] && [ -n "$ui" ]; then start_settings || exit 0; fi
+  start_game "$@"; exit
+fi
 [ -n "$ui" ] || { echo "Install zenity (or use KDE's kdialog), or run scripts/run-linux.sh." >&2; exit 1; }
 
 while :; do
   state="not set up yet"; configured && state="$GAME_DIR, profile $CONSOLE"
   if [ "$ui" = zenity ]; then
     action=$(zenity --list --title="larp" --text="$state" --width=520 --height=330 --column=Action --column=What \
-      start "Start the game" settings "Game folder, Larp folder, console profile" steam "Add to Steam" \
+      start "Start the game" options "Start options (output size, display, profile)" settings "Game folder, Larp folder" steam "Add to Steam" \
       logs "Open the logs folder" zip "Pack logs for a bug report (larp zip-logs)" quit "Close" --print-column=1)
   else
-    action=$(kdialog --title larp --menu "$state" start "Start the game" settings "Settings" steam "Add to Steam" \
+    action=$(kdialog --title larp --menu "$state" start "Start the game" options "Start options" settings "Settings" steam "Add to Steam" \
       logs "Open the logs folder" zip "Pack logs for a bug report" quit "Close")
   fi
   case "$action" in
-    start) start_game & exit 0 ;;
+    start) if [ "$ASK_AT_START" = no ] || start_settings; then start_game & exit 0; fi ;;
+    options) start_settings ;;
     settings) settings ;;
     steam) steam_help ;;
     logs) mkdir -p "$LARP_HOME/logs" && xdg-open "$LARP_HOME/logs" >/dev/null 2>&1 & ;;
