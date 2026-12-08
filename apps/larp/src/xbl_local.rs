@@ -123,7 +123,10 @@ unsafe extern "system" fn hc_initialize(args: *mut c_void) -> i32 {
         }
         None => tracing::warn!("xbl local: libHttpClient's functions not found; left offline as before"),
     }
-    let original = *ORIGINAL_INIT.get().expect("set before the title runs");
+    let Some(&original) = ORIGINAL_INIT.get() else {
+        tracing::error!("xbl local: no original HCInitialize to call; failing it");
+        return 0x8000_4005_u32 as i32;
+    };
     // SAFETY: the import this replaced, called as the title would.
     unsafe { std::mem::transmute::<usize, HcInitialize>(original)(args) }
 }
@@ -137,6 +140,26 @@ fn text(p: *const c_char) -> String {
     }
 }
 
+/// The log stops growing here.
+const LOG_MAX: u64 = 4 << 20;
+/// Bodies are cut to this in the log.
+const BODY_MAX: usize = 4096;
+
+/// Headers whose values carry a token, a cookie or a signature: names only.
+fn secret_header(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    ["cookie", "set-cookie", "authorization", "signature"].contains(&n.as_str()) || n.starts_with("x-xbl")
+}
+
+/// `body` cut to [`BODY_MAX`] bytes on a character boundary.
+fn cut(body: &str) -> &str {
+    let mut end = body.len().min(BODY_MAX);
+    while !body.is_char_boundary(end) {
+        end -= 1;
+    }
+    &body[..end]
+}
+
 fn log_line(line: &str) {
     let file = LOG.get_or_init(|| {
         let dir = std::env::var_os("LARP_DATA_DIR").map(std::path::PathBuf::from)?;
@@ -146,7 +169,9 @@ fn log_line(line: &str) {
     });
     if let Some(file) = file {
         let mut f = file.lock().unwrap_or_else(|e| e.into_inner());
-        let _ = writeln!(f, "{line}");
+        if f.metadata().is_ok_and(|m| m.len() < LOG_MAX) {
+            let _ = writeln!(f, "{line}");
+        }
     }
 }
 
@@ -170,7 +195,7 @@ unsafe extern "system" fn perform(call: *mut c_void, block: *mut c_void, _contex
                 unsafe { (hc.header_at)(call, i, &mut name, &mut value) };
                 let name = text(name);
                 // Token and signature headers are local fakes; names only for them.
-                let shown = if name.eq_ignore_ascii_case("authorization") || name.eq_ignore_ascii_case("signature") {
+                let shown = if secret_header(&name) {
                     "<local>".to_owned()
                 } else {
                     text(value)
@@ -189,7 +214,7 @@ unsafe extern "system" fn perform(call: *mut c_void, block: *mut c_void, _contex
             if url.contains("achievements.xboxlive.com") {
                 larp_hle::achievements::record(&body);
             }
-            log_line(&format!("{stamp} {method} {url}\n  headers: {}\n  body: {body}", names.join(" | ")));
+            log_line(&format!("{stamp} {method} {url}\n  headers: {}\n  body: {}", names.join(" | "), cut(&body)));
             // SAFETY: as above; the body is copied by the DLL.
             unsafe {
                 (hc.set_status)(call, 200);

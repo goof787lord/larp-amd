@@ -64,6 +64,9 @@ pub fn load(settings_file: PathBuf) {
 /// The body of a request to the achievements service: keeps its updates and
 /// announces the achievements that reached 100 for the first time.
 pub fn record(body: &str) {
+    if !enabled() {
+        return;
+    }
     let updates = ach::parse_progress(body);
     if updates.is_empty() {
         return;
@@ -110,7 +113,16 @@ fn announce(names: Vec<String>) {
     }
 }
 
+/// The longest name a pop-up shows, in characters.
+const NAME_MAX: usize = 48;
+
 fn toast(name: &str) -> Panel {
+    let name: String = name
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(NAME_MAX)
+        .collect();
+    let name = name.as_str();
     let span = |text: &str, tone| Span {
         column: 0,
         text: text.to_owned(),
@@ -132,6 +144,16 @@ fn toast(name: &str) -> Panel {
                 spans: vec![span(name, Tone::Heading)],
             },
         ],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn long_names_are_cut() {
+        let panel = super::toast(&"W".repeat(500));
+        assert!(panel.columns as usize <= super::NAME_MAX.max(24));
+        assert_eq!(panel.rows[1].spans[0].text.chars().count(), super::NAME_MAX);
     }
 }
 

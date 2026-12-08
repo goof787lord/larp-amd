@@ -161,6 +161,12 @@ impl Parser<'_> {
         }
     }
 
+    fn hex4(&mut self) -> Option<u32> {
+        let hex = std::str::from_utf8(self.bytes.get(self.at..self.at + 4)?).ok()?;
+        self.at += 4;
+        u32::from_str_radix(hex, 16).ok()
+    }
+
     fn string(&mut self) -> Option<String> {
         if self.bytes.get(self.at) != Some(&b'"') {
             return None;
@@ -178,12 +184,21 @@ impl Parser<'_> {
                     match e {
                         b'n' => out.push(b'\n'),
                         b't' => out.push(b'\t'),
+                        b'r' => out.push(b'\r'),
+                        b'b' => out.push(8),
+                        b'f' => out.push(12),
                         b'u' => {
-                            let hex =
-                                std::str::from_utf8(self.bytes.get(self.at..self.at + 4)?).ok()?;
-                            self.at += 4;
-                            let c =
-                                char::from_u32(u32::from_str_radix(hex, 16).ok()?).unwrap_or('?');
+                            let mut code = self.hex4()?;
+                            // A surrogate pair is one character; a lone half is refused.
+                            if (0xD800..0xDC00).contains(&code) {
+                                if self.bytes.get(self.at..self.at + 2) != Some(b"\\u") {
+                                    return None;
+                                }
+                                self.at += 2;
+                                let low = self.hex4().filter(|l| (0xDC00..0xE000).contains(l))?;
+                                code = 0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00);
+                            }
+                            let c = char::from_u32(code)?;
                             out.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes());
                         }
                         other => out.push(other),
@@ -235,7 +250,7 @@ pub fn parse_progress(body: &str) -> Vec<Update> {
                 .number()?;
             Some(Update {
                 id,
-                percent: percent.clamp(0.0, 100.0).round() as u32,
+                percent: percent.clamp(0.0, 100.0) as u32,
             })
         })
         .collect()
@@ -402,6 +417,22 @@ mod tests {
         ] {
             assert!(parse_progress(body).is_empty(), "{body}");
         }
+    }
+
+    #[test]
+    fn near_hundred_is_not_an_unlock() {
+        let body = r#"{"achievements":[{"id":"1","percentComplete":99.6}]}"#;
+        assert_eq!(parse_progress(body), vec![up("1", 99)]);
+    }
+
+    #[test]
+    fn string_escapes() {
+        assert_eq!(
+            parse_json(r#""a\r\b\f\u00e9\ud83d\ude00""#),
+            Some(Json::Text("a\r\u{8}\u{c}\u{e9}\u{1f600}".into()))
+        );
+        assert_eq!(parse_json(r#""\ud83d""#), None);
+        assert_eq!(parse_json(r#""\ud83d\u0041""#), None);
     }
 
     #[test]

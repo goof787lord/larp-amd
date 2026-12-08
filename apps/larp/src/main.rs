@@ -16,11 +16,11 @@ mod mods;
 mod nvprofile;
 mod pieces;
 mod run;
-mod xbl_local;
 mod shader;
 mod subrender;
 mod translate;
 mod ultrawide;
+mod xbl_local;
 mod ziplogs;
 
 use std::path::PathBuf;
