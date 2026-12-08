@@ -31,6 +31,7 @@
     "menu.hints.edit": "Links/Rechts wählen   A/Enter setzen   B/Esc abbrechen",
     "menu.mods.about": "Mods sind die .dll-/.asi-Dateien in den mods-Ordnern. Ausschalten trägt den Namen in die danebenliegende disabled.txt ein; wirkt ab dem nächsten Start.",
     "menu.mods.disabled": "aus",
+    "menu.mods.duplicate": "übersprungen (gleicher Name schon geladen)",
     "menu.mods.empty": "Keine Mods in den mods-Ordnern gefunden.",
     "menu.mods.failed": "Fehler (Code {0})",
     "menu.mods.hints": "Hoch/Runter bewegen   Links/Rechts Seite   A/Enter an/aus ab nächstem Start   B/Esc schließen",

@@ -31,6 +31,7 @@
     "menu.hints.edit": "Left/Right choose   A/Enter set   B/Esc cancel",
     "menu.mods.about": "Mods are the .dll / .asi files in the mods folders. Switching one off writes its name to disabled.txt beside it; the change takes effect at the next start.",
     "menu.mods.disabled": "disabled",
+    "menu.mods.duplicate": "skipped (same name loaded)",
     "menu.mods.empty": "No mods found in the mods folders.",
     "menu.mods.failed": "failed (error {0})",
     "menu.mods.hints": "Up/Down move   Left/Right page   A/Enter on/off at next start   B/Esc close",

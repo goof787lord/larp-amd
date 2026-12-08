@@ -8,7 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 - F10 menu: a Mods page (with `LARP_MOD_MENU=1`) lists the `mods\` files and whether each loaded or failed (with the
   Windows error), and switches one off or on for the next start through `disabled.txt` beside it; the loader skips
-  the names listed there.
+  the names listed there. `disabled.txt` is honoured whether or not `LARP_MOD_MENU` is set, and a name listed in any
+  mods folder's list is off everywhere; a file with the same name in a later folder is shown as skipped.
 
 ## [2026.12.06-amd-4.3-test1] – 2026-12-06 (pre-release)
 

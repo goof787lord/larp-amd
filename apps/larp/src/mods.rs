@@ -112,6 +112,8 @@ pub fn load_mods() {
 
     let mut seen_names: HashSet<String> = HashSet::new();
     let mut dlls: Vec<(PathBuf, bool)> = Vec::new();
+    registry::set_dirs(&dirs);
+    let disabled = registry::read_disabled_in(&dirs);
 
     for dir in dirs {
         let Ok(entries) = std::fs::read_dir(&dir) else {
@@ -128,23 +130,25 @@ pub fn load_mods() {
             })
             .collect();
         found.sort();
-        let disabled = registry::read_disabled(&dir);
         for path in found {
             if let Some(file_name) = path.file_name().map(|n| n.to_string_lossy().to_ascii_lowercase()) {
-                if seen_names.insert(file_name.clone()) {
-                    let off = disabled.contains(&file_name);
-                    dlls.push((path, off));
-                }
+                let first = seen_names.insert(file_name);
+                dlls.push((path, first));
             }
         }
     }
 
-    for (dll, off) in dlls {
+    for (dll, first) in dlls {
         let file = dll.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let dir = dll.parent();
-        if off {
+        if disabled.contains(&file.to_ascii_lowercase()) {
             registry::record(&file, dir, Status::Disabled);
             tracing::info!(path = %dll.display(), "mod disabled by {}", registry::DISABLED_FILE);
+            continue;
+        }
+        if !first {
+            registry::record(&file, dir, Status::Duplicate);
+            tracing::info!(path = %dll.display(), "mod skipped: same file name loaded from an earlier folder");
             continue;
         }
         let name = dll
