@@ -106,6 +106,11 @@ Three caches make a start after the first one short; keep all of them between ru
   game. `scripts/run-linux.sh` sets `__GL_SHADER_DISK_CACHE_SIZE=21474836480` (20 GiB) and
   `__GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1` unless they are set already; for Mesa it sets
   `MESA_SHADER_CACHE_MAX_SIZE=20G`. Set them yourself to use other sizes.
+- Steam, starting larp as a non-Steam game, points the driver caches at `steamapps/shadercache/<id>`,
+  apart from the one a start from a terminal uses, so each way of starting compiled the same programs
+  again (measured: a 5 min menu wait from Steam, 15 s from a terminal, the same larp caches).
+  `scripts/run-linux.sh` uses the drivers' default folders for both; `LARP_DRIVER_CACHE_DIR=<folder>`
+  picks another, `LARP_DRIVER_CACHE_DIR=steam` keeps Steam's.
 
 ## Steady frame rate
 

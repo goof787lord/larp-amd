@@ -20,6 +20,16 @@ fi
 export WINEPREFIX=${WINEPREFIX:-$HOME/.local/share/larp/pfx}
 export WINEDEBUG=${WINEDEBUG:--all}
 # The drivers' own shader caches: this game's pipelines need far more than their default limits.
+# Started as a non-Steam game, Steam points them at steamapps/shadercache/<id>, a cache of their own beside
+# the one a start from a terminal uses: the driver then compiles again what it already has (pipelines made
+# from their blobs took up to 2.4 s instead of ~25 ms, the menu wait 5 min instead of 15 s). One cache for
+# both, the drivers' own default, unless LARP_DRIVER_CACHE_DIR names another (or `steam` keeps Steam's).
+if [ "${LARP_DRIVER_CACHE_DIR:-}" != steam ]; then
+  export __GL_SHADER_DISK_CACHE=1
+  export __GL_SHADER_DISK_CACHE_PATH="${LARP_DRIVER_CACHE_DIR:-$HOME/.cache/nvidia}"
+  export MESA_SHADER_CACHE_DIR="${LARP_DRIVER_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}}"
+  mkdir -p "$__GL_SHADER_DISK_CACHE_PATH" "$MESA_SHADER_CACHE_DIR"
+fi
 export __GL_SHADER_DISK_CACHE_SIZE=${__GL_SHADER_DISK_CACHE_SIZE:-21474836480}
 export __GL_SHADER_DISK_CACHE_SKIP_CLEANUP=${__GL_SHADER_DISK_CACHE_SKIP_CLEANUP:-1}
 export MESA_SHADER_CACHE_MAX_SIZE=${MESA_SHADER_CACHE_MAX_SIZE:-20G}
