@@ -49,6 +49,7 @@ Set these in `Larp\bin\launch.ps1` (or in your shell before running `larp.exe ru
 | Variable | Values | Default | Description |
 |---|---|---|---|
 | `LARP_NO_MODS` | `0`, `1` | `0` | Skips loading `.dll`/`.asi` files from `mods\` when `1`. |
+| `LARP_MOD_MENU` | `0`, `1` | `0` | Adds a Mods page to the F10 menu: every `.dll`/`.asi` found in the `mods\` folders (and MFG Unlocker) with loaded / failed (Windows error) / disabled, and Enter switches one off or on for the next start. |
 | `LARP_TRAINER` | `0`, `1` | `0` | Maps Z-ROX shared controller-hold page at `0x5A52_4F58_0000`. |
 | `LARP_AMD_GLASS_PREPASS` | `0`, `1` | `0` | Keeps breakable-glass shader `cad3ecfdcdcf2a7d` on AMD GPUs when `1` (skipped by default on AMD to prevent `amdxc64` crash). |
 | `LARP_LEAVE_OUT` | `<hash1>,<hash2>` | unset | Comma-separated 16-hex-char shader hashes whose pipelines should be skipped. |

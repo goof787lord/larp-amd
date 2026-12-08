@@ -5,7 +5,10 @@
 //!   on RTX 30-series GPUs.
 //! - Built-in `mods\` loader: loads every `.dll` / `.asi` in `<larp-root>\mods`, `<exe-dir>\mods`,
 //!   and `%LOCALAPPDATA%\larp\mods` (deduplicated by filename). Set `LARP_NO_MODS=1` to disable.
+//!   A file named in a folder's `disabled.txt` is skipped; every outcome goes to
+//!   [`larp_core::mods`] for the settings menu.
 
+use larp_core::mods::{self as registry, Status};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -77,11 +80,13 @@ pub fn load_mfg() {
     match load_library(&dll) {
         Ok(()) => {
             MFG_LOADED.store(true, Ordering::Relaxed);
+            registry::record("MFG Unlocker (winmm.dll)", None, Status::Loaded);
             tracing::info!(path = %dll.display(), "MFG Unlocker loaded (Backspace opens its menu)");
             eprintln!("MFG Unlocker loaded ({}). Backspace opens its menu.", dll.display());
         }
         Err(code) => {
             tracing::warn!(path = %dll.display(), error = code, "MFG Unlocker failed to load");
+            registry::record("MFG Unlocker (winmm.dll)", None, Status::Failed(code));
             eprintln!("MFG Unlocker did not load (Windows error {code}): running without it.");
         }
     }
@@ -106,7 +111,7 @@ pub fn load_mods() {
     }
 
     let mut seen_names: HashSet<String> = HashSet::new();
-    let mut dlls: Vec<PathBuf> = Vec::new();
+    let mut dlls: Vec<(PathBuf, bool)> = Vec::new();
 
     for dir in dirs {
         let Ok(entries) = std::fs::read_dir(&dir) else {
@@ -123,26 +128,37 @@ pub fn load_mods() {
             })
             .collect();
         found.sort();
+        let disabled = registry::read_disabled(&dir);
         for path in found {
             if let Some(file_name) = path.file_name().map(|n| n.to_string_lossy().to_ascii_lowercase()) {
-                if seen_names.insert(file_name) {
-                    dlls.push(path);
+                if seen_names.insert(file_name.clone()) {
+                    let off = disabled.contains(&file_name);
+                    dlls.push((path, off));
                 }
             }
         }
     }
 
-    for dll in dlls {
+    for (dll, off) in dlls {
+        let file = dll.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let dir = dll.parent();
+        if off {
+            registry::record(&file, dir, Status::Disabled);
+            tracing::info!(path = %dll.display(), "mod disabled by {}", registry::DISABLED_FILE);
+            continue;
+        }
         let name = dll
             .file_stem()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
         match load_library(&dll) {
             Ok(()) => {
+                registry::record(&file, dir, Status::Loaded);
                 tracing::info!(mod_name = %name, path = %dll.display(), "mod loaded");
                 eprintln!("Mod {name} loaded ({}).", dll.display());
             }
             Err(code) => {
+                registry::record(&file, dir, Status::Failed(code));
                 tracing::warn!(mod_name = %name, path = %dll.display(), error = code, "mod failed to load");
                 eprintln!("Mod {name} did not load (Windows error {code}): running without it.");
             }
