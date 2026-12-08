@@ -8,7 +8,11 @@ the features the title needs (NVIDIA, AMD, Intel) works; only an NVIDIA RTX 5070
 - Proton Experimental (Steam) or another recent Wine (`ntsync` helps), and a prefix with vkd3d-proton installed.
   With Proton's wine, `scripts/run-linux.sh` creates the prefix (`WINEPREFIX`, default
   `~/.local/share/larp/pfx`) and copies Proton's vkd3d-proton `d3d12`/`d3d12core` and DXVK `dxgi` into it;
-  without them the log says `host device: no D3D12 device`.
+  without them the log says `host device: no D3D12 device`. It does this again whenever the DLLs differ, so a
+  Proton update replaces the prefix's vkd3d-proton by its own build. Set `LARP_KEEP_PREFIX_DLLS=1` to keep the
+  prefix's DLLs: on an RTX 5070 Ti (driver 620.85) vkd3d-proton build `959f0e4` ran the world with ray tracing
+  on, while build `b6ef057` (Proton Hotfix / Experimental 20261203b) lost the GPU within seconds of world entry
+  (Xid 13 MMU fault, `0x887A0005`) on the same save; the log's `pipeline blobs` line names the build.
 - A current Vulkan driver (Mesa RADV or NVIDIA proprietary).
 - The same game folder and `Larp\` layout as on Windows ([setup](setup-and-quickstart.md)).
 

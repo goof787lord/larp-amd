@@ -46,9 +46,11 @@ export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:+$WINEDLLOVERRIDES;}mscoree,mshtml=;
 mkdir -p "$LARP_HOME/data" "$LARP_HOME/cache" "$WINEPREFIX"
 # A new prefix has Wine's own d3d12/dxgi, which give "host device: no D3D12 device". With Proton's wine,
 # put Proton's vkd3d-proton and DXVK DLLs into the prefix's system32 where they are not there yet.
+# LARP_KEEP_PREFIX_DLLS=1 leaves the prefix's DLLs alone (a Proton update then no longer swaps a vkd3d-proton
+# build that works for you for a new one, which also drops every compiled pipeline blob keyed to the old build).
 SYS32="$WINEPREFIX/drive_c/windows/system32"
 LIB="$(dirname "$(dirname "$WINE")")/lib/wine"
-if [ -d "$LIB/vkd3d-proton/x86_64-windows" ]; then
+if [ -z "${LARP_KEEP_PREFIX_DLLS:-}" ] && [ -d "$LIB/vkd3d-proton/x86_64-windows" ]; then
   [ -f "$SYS32/kernel32.dll" ] || "$WINE" wineboot -u >/dev/null 2>&1 || true
   for pair in vkd3d-proton/d3d12.dll vkd3d-proton/d3d12core.dll dxvk/dxgi.dll; do
     from="$LIB/${pair%%/*}/x86_64-windows/${pair#*/}"
