@@ -30,7 +30,8 @@ Copy `target/x86_64-pc-windows-msvc/release/larp.exe` to `Larp/bin/` and
 `series-s.cmd` / `series-x.cmd`, with dialogs through zenity (or kdialog). It asks for the game folder and
 the `Larp` folder once. Before each start (switchable off) it shows the **start options**, the ones the game
 reads only when it starts: console profile (recommended from the card's memory: 12 GB or more Series X, else
-Series S), output size (ultrawide included), display mode and compile threads. Everything else is in the
+Series S), output size (ultrawide included), display mode, compile threads and the frame-rate cap
+(`uncapped` = `LARP_FRAME_RATE=1000`; the `F10` menu offers only 30/40/60). Everything else is in the
 `F10` menu in game. It then starts the game through `scripts/run-linux.sh` with the log in
 `Larp/logs/`, opens the logs folder and packs them for a bug report (`zip-logs`). Settings are kept in
 `~/.config/larp-amd/launcher.conf`.

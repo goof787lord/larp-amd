@@ -12,17 +12,17 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 CONF_DIR=${XDG_CONFIG_HOME:-$HOME/.config}/larp-amd
 CONF=$CONF_DIR/launcher.conf
 GAME_DIR="" LARP_HOME="" CONSOLE=auto
-# Start options (the ones the game cannot change while it runs): output size, display mode,
-# compile threads, ask before each start.
-RESOLUTION=default DISPLAY_MODE=borderless THREADS=auto ASK_AT_START=yes
+# Start options (the ones the game cannot change while it runs, or not that far): output size,
+# display mode, compile threads, frame-rate cap beyond the menu's 60, ask before each start.
+RESOLUTION=default DISPLAY_MODE=borderless THREADS=auto FRAME_CAP=uncapped ASK_AT_START=yes
 # shellcheck disable=SC1090
 [ -f "$CONF" ] && . "$CONF"
 LARP_HOME=${LARP_HOME:-$(cd "$HERE/../.." 2>/dev/null && pwd)/Larp}
 
 save() {
   mkdir -p "$CONF_DIR"
-  printf 'GAME_DIR=%q\nLARP_HOME=%q\nCONSOLE=%q\nRESOLUTION=%q\nDISPLAY_MODE=%q\nTHREADS=%q\nASK_AT_START=%q\n' \
-    "$GAME_DIR" "$LARP_HOME" "$CONSOLE" "$RESOLUTION" "$DISPLAY_MODE" "$THREADS" "$ASK_AT_START" >"$CONF"
+  printf 'GAME_DIR=%q\nLARP_HOME=%q\nCONSOLE=%q\nRESOLUTION=%q\nDISPLAY_MODE=%q\nTHREADS=%q\nFRAME_CAP=%q\nASK_AT_START=%q\n' \
+    "$GAME_DIR" "$LARP_HOME" "$CONSOLE" "$RESOLUTION" "$DISPLAY_MODE" "$THREADS" "$FRAME_CAP" "$ASK_AT_START" >"$CONF"
 }
 
 # The card's memory in MiB: NVIDIA through nvidia-smi, AMD/Intel through the kernel's DRM files.
@@ -69,14 +69,16 @@ start_settings() {
       --add-combo="Output size" --combo-values="$(first "$RESOLUTION" default 3840x2160 2560x1440 3440x1440 1920x1080 2560x1080 1280x720)" \
       --add-combo="Display" --combo-values="$(first "$DISPLAY_MODE" borderless windowed fullscreen)" \
       --add-combo="Compile threads" --combo-values="$(first "$THREADS" auto max high medium low)" \
+      --add-combo="Frame-rate cap" --combo-values="$(first "$FRAME_CAP" uncapped 60 40 30 game)" \
       --add-combo="Show this before each start" --combo-values="$(first "$ASK_AT_START" yes no)" \
       --separator='|') || return 1
-    IFS='|' read -r CONSOLE RESOLUTION DISPLAY_MODE THREADS ASK_AT_START <<<"$out"
+    IFS='|' read -r CONSOLE RESOLUTION DISPLAY_MODE THREADS FRAME_CAP ASK_AT_START <<<"$out"
   else
     CONSOLE=$(kdialog --title larp --combobox "Console profile (recommended: $auto)" auto series-x series-s --default "$CONSOLE") || return 1
     RESOLUTION=$(kdialog --title larp --combobox "Output size" default 3840x2160 2560x1440 3440x1440 1920x1080 2560x1080 1280x720 --default "$RESOLUTION") || return 1
     DISPLAY_MODE=$(kdialog --title larp --combobox "Display" borderless windowed fullscreen --default "$DISPLAY_MODE") || return 1
     THREADS=$(kdialog --title larp --combobox "Compile threads" auto max high medium low --default "$THREADS") || return 1
+    FRAME_CAP=$(kdialog --title larp --combobox "Frame-rate cap" uncapped 60 40 30 game --default "$FRAME_CAP") || return 1
     kdialog --title larp --yesno "Show these options before each start?" && ASK_AT_START=yes || ASK_AT_START=no
   fi
   save
@@ -92,6 +94,8 @@ start_game() {
   [ "$RESOLUTION" = default ] || export LARP_RESOLUTION=$RESOLUTION
   export LARP_DISPLAY_MODE=$DISPLAY_MODE
   [ "$THREADS" = auto ] || export LARP_PRELOAD_THREADS=$THREADS
+  # The F10 menu offers 30/40/60; uncapped is 1000, the highest the variable takes. `game`: the title's own.
+  case "$FRAME_CAP" in uncapped) export LARP_FRAME_RATE=1000 ;; game) ;; *) export LARP_FRAME_RATE=$FRAME_CAP ;; esac
   LARP_GAME_DIR=$GAME_DIR LARP_HOME=$LARP_HOME "$HERE/run-linux.sh" --console "$console" "$@" >"$log" 2>&1
 }
 
