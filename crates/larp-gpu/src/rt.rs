@@ -5052,8 +5052,18 @@ pub(crate) fn report(frames: f64) {
 mod pass_source_tests {
     use super::{COPY, DECODE, INSTANCES, POSITIONS, TRIANGLES, compile_pass};
 
-    /// Under Wine `D3DCompile` is vkd3d-shader's (no `ByteAddressBuffer` methods): every pass
-    /// must compile with it as with Microsoft's compiler, or host ray tracing never turns on.
+    /// The passes must not use raw byte-address buffers, whichever compiler runs the tests:
+    /// vkd3d-shader (Wine's `D3DCompile`) has no `ByteAddressBuffer` methods.
+    #[test]
+    fn no_pass_uses_byte_address_buffers() {
+        for (name, source) in [("DECODE", DECODE), ("POSITIONS", POSITIONS), ("INSTANCES", INSTANCES), ("TRIANGLES", TRIANGLES), ("COPY", COPY)] {
+            assert!(!source.contains("ByteAddressBuffer"), "{name} uses a byte-address buffer");
+        }
+    }
+
+    /// Every pass compiles with the `D3DCompile` this process links: under Wine without a native
+    /// `d3dcompiler_47` that is vkd3d-shader's (`WINEDLLOVERRIDES=d3dcompiler_47=b`), which is
+    /// where the old sources failed (#898); with Microsoft's it passes with or without the fix.
     #[test]
     fn every_pass_compiles_with_d3dcompile() {
         let failed: Vec<String> = [("DECODE", DECODE), ("POSITIONS", POSITIONS), ("INSTANCES", INSTANCES), ("TRIANGLES", TRIANGLES), ("COPY", COPY)]
