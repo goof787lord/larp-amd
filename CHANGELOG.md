@@ -3,6 +3,14 @@
 Changes of this fork (`iceboerg00/larp-amd`) on top of [gamingwithhomie/larp](https://github.com/gamingwithhomie/larp).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+- Linux/Proton: host ray tracing turns on without Microsoft's `d3dcompiler_47`. The passes of ours that
+  copy, decode and place the triangles' positions were written with `ByteAddressBuffer` methods, which Wine's
+  built-in `D3DCompile` (vkd3d-shader) lacks (`E5005 Method 'Load4' is not defined`); they now use structured
+  word buffers on the same root views, as the indirect pass does. Not yet tested in the game (#898).
+
 ## [2026.12.06-amd-4.3-test1] – 2026-12-06 (pre-release)
 
 Test build for AMD Radeon RX 6000 (RDNA 2), on top of 2026.12.05-amd-4.2. Shader recompile: yes.
